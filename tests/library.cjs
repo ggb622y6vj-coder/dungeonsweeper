@@ -10,7 +10,7 @@ let g=game();
 assert.equal(g.run('ENEMIES.length'),114);
 assert.equal(g.run('WEAPONS.length'),87);
 assert.equal(g.run('JSON.stringify(s.library)'),'{"monsters":{},"items":{},"monsterIdentifyVersion":1,"spells":{}}');
-g.run("$('#libraryopen').onclick()");
+assert.equal(g.run("$('#libraryopen').onclick()"),true,'successful save allows navigation');
 assert.equal(g.run('JSON.stringify(location.assigned)'),'["library.html"]','town opens the library page');
 assert.notEqual(g.run("localStorage.getItem('ash-v1')"),null,'the game saves before leaving for the library page');
 assert.equal(g.run('libraryProgressText(libraryCatalog().progress)'),'モンスター 0/114 · アイテム 0/87 · 薬 0/5 · 呪文 0/45');
@@ -24,6 +24,29 @@ for(const format of ['rosterSaveState()','s']){
  assert.equal(migrated.run('s.inventory[0][0]'),'sword');
 }
 console.log('PASS library: empty new/legacy saves, totals, starter exclusion and town-only page navigation');
+
+{
+ const gamePage=game();
+ assert.equal(gamePage.run('save()'),true,'a successful write returns true');
+ const previousSave=gamePage.run("localStorage.getItem('ash-v1')");
+ gamePage.run(`s.gold=100;localStorage.setItem=()=>{throw new Error('Storage quota exceeded')}`);
+ assert.equal(gamePage.run('save()'),false,'a failed write returns false');
+ assert.equal(gamePage.run('openLibraryPage()'),false,'failed save prevents opening the library');
+ assert.equal(gamePage.run('location.assigned.length'),0,'failed save leaves the player in town');
+ assert.equal(gamePage.run("$('#townnotice').textContent"),'冒険データを保存できなかったため、図書館を開けませんでした。');
+ assert.equal(gamePage.run("localStorage.getItem('ash-v1')"),previousSave,'the previous save is kept');
+ assert.equal(gamePage.run('s.gold'),100,'unsaved progress stays in memory');
+}
+console.log('PASS library: storage write failure cancels navigation and shows a town notice');
+
+{
+ const gamePage=game();
+ gamePage.dispatchEvent(Object.assign(new Event('pageshow'),{persisted:false}));
+ assert.equal(gamePage.run('location.reloadCount'),0,'a normal pageshow does not reload');
+ gamePage.dispatchEvent(Object.assign(new Event('pageshow'),{persisted:true}));
+ assert.equal(gamePage.run('location.reloadCount'),1,'a bfcache pageshow reloads the game');
+}
+console.log('PASS game pageshow: reload only when restored from bfcache');
 
 // One real turn per unit: registration happens only when the final enemy falls.
 g.run(`enterDungeon()`);g.drain();

@@ -143,7 +143,10 @@ function librarySelect(entries,{q='',floor='',race='',status='',kind='',job='',c
 // Town-only: the page reads ash-v1, so the latest state is saved before leaving.
 function openLibraryPage(){
  if(s.area!=='town'||!idle()||s.done)return false;
- save();
+ if(!save()){
+  $('#townnotice').textContent='冒険データを保存できなかったため、図書館を開けませんでした。';
+  return false;
+ }
  // Keyboard players land on the category tabs; touch and mouse players get no focus ring.
  try{if(document.documentElement?.classList?.contains('keynav-keyboard'))sessionStorage.setItem('ash-library-keys','1')}catch{}
  location.assign('library.html');return true;
