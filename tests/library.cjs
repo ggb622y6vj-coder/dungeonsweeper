@@ -10,9 +10,23 @@ let g=game();
 assert.equal(g.run('ENEMIES.length'),114);
 assert.equal(g.run('WEAPONS.length'),87);
 assert.equal(g.run('JSON.stringify(s.library)'),'{"monsters":{},"items":{},"monsterIdentifyVersion":1,"spells":{}}');
-assert.equal(g.run("$('#libraryopen').onclick()"),true,'successful save allows navigation');
-assert.equal(g.run('JSON.stringify(location.assigned)'),'["library.html"]','town opens the library page');
-assert.notEqual(g.run("localStorage.getItem('ash-v1')"),null,'the game saves before leaving for the library page');
+assert.equal(g.run("$('#town').hidden"),false);
+assert.equal(g.run("$('#library').hidden"),true);
+g.run(`var beforeOpen=localStorage.getItem('ash-v1');
+ s.library.monsters.slime={identified:true,count:1};
+ $('#libraryopen').onclick();`);
+assert.equal(g.run('s.area'),'town');
+assert.equal(g.run("$('#town').hidden&&$('#statsopen').hidden&&$('#emptyparty').hidden&&!$('#library').hidden"),true);
+assert.match(g.run("$('#libraryprogress').textContent"),/^モンスター 1\/114/);
+assert.equal(g.run("$('#librarybody').children.some(card=>card.attributes['data-library-entry']==='monster-slime')"),true);
+assert.equal(g.run("localStorage.getItem('ash-v1')"),g.run('beforeOpen'),'opening does not save');
+g.run('render()');
+assert.equal(g.run("$('#town').hidden&&!$('#library').hidden"),true,'render keeps the library screen open');
+g.run(`var beforeClose=localStorage.getItem('ash-v1');$('#libraryback').onclick()`);
+assert.equal(g.run("!$('#town').hidden&&!$('#statsopen').hidden&&!$('#emptyparty').hidden&&$('#library').hidden"),true);
+assert.equal(g.run("localStorage.getItem('ash-v1')"),g.run('beforeClose'),'closing does not save');
+g.run("s.library.monsters={};$('#libraryopen').onclick()");
+assert.match(g.run("$('#libraryprogress').textContent"),/^モンスター 0\/114/,'reopening rebuilds the catalog from live state');
 assert.equal(g.run('libraryProgressText(libraryCatalog().progress)'),'モンスター 0/114 · アイテム 0/87 · 薬 0/5 · 呪文 0/45');
 g=party();
 assert.equal(g.run('Object.keys(s.library.items).length'),0,'starter equipment is not acquired loot');
@@ -23,30 +37,7 @@ for(const format of ['rosterSaveState()','s']){
  assert.equal(migrated.run('Object.keys(s.library.monsters).length'),0);
  assert.equal(migrated.run('s.inventory[0][0]'),'sword');
 }
-console.log('PASS library: empty new/legacy saves, totals, starter exclusion and town-only page navigation');
-
-{
- const gamePage=game();
- assert.equal(gamePage.run('save()'),true,'a successful write returns true');
- const previousSave=gamePage.run("localStorage.getItem('ash-v1')");
- gamePage.run(`s.gold=100;localStorage.setItem=()=>{throw new Error('Storage quota exceeded')}`);
- assert.equal(gamePage.run('save()'),false,'a failed write returns false');
- assert.equal(gamePage.run('openLibraryPage()'),false,'failed save prevents opening the library');
- assert.equal(gamePage.run('location.assigned.length'),0,'failed save leaves the player in town');
- assert.equal(gamePage.run("$('#townnotice').textContent"),'冒険データを保存できなかったため、図書館を開けませんでした。');
- assert.equal(gamePage.run("localStorage.getItem('ash-v1')"),previousSave,'the previous save is kept');
- assert.equal(gamePage.run('s.gold'),100,'unsaved progress stays in memory');
-}
-console.log('PASS library: storage write failure cancels navigation and shows a town notice');
-
-{
- const gamePage=game();
- gamePage.dispatchEvent(Object.assign(new Event('pageshow'),{persisted:false}));
- assert.equal(gamePage.run('location.reloadCount'),0,'a normal pageshow does not reload');
- gamePage.dispatchEvent(Object.assign(new Event('pageshow'),{persisted:true}));
- assert.equal(gamePage.run('location.reloadCount'),1,'a bfcache pageshow reloads the game');
-}
-console.log('PASS game pageshow: reload only when restored from bfcache');
+console.log('PASS library: in-game screen, live records, empty new/legacy saves, totals and starter exclusion');
 
 // One real turn per unit: registration happens only when the final enemy falls.
 g.run(`enterDungeon()`);g.drain();
@@ -105,9 +96,9 @@ console.log('PASS library: purchases, ranked and legacy chests/medicine, capacit
 
 g=party();
 g.run('enterDungeon()');g.drain();g.run("$('#libraryopen').onclick()");
-assert.equal(g.run('location.assigned.length'),0,'library is town-only');
+assert.equal(g.run("$('#library').hidden"),true,'library is town-only');
 g.run('enterTown();log("待機中");');g.run("$('#libraryopen').onclick()");
-assert.equal(g.run('location.assigned.length'),0,'library cannot expose future log results');
+assert.equal(g.run("$('#library').hidden"),true,'library cannot expose future log results');
 g.drain();
 assert.deepEqual(JSON.parse(g.run("JSON.stringify(libraryMonsterDetails(enemyDefinition('slime'),{count:2,firstFloor:1}).map(([k,v])=>[k,typeof v==='string'?v:[...v.children].map(x=>x.textContent).join(' ')]))")),[['種族','不定形'],['出現階','1F'],['集団数','1d2+1'],['HP','1d6+3'],['物理ダメージ','1d4'],['攻撃回数','1回'],['呪文抵抗（魔／僧）','0/0'],['特殊能力','なし'],['経験値','6'],['撃破数','2体']]);
 assert.equal(g.run("libraryMonsterDetails(ENEMIES.find(d=>d.name==='邪眼'),{count:1,firstFloor:8}).find(([label])=>label==='特殊能力')[1].children.map(x=>x.className).join(' ')").includes('ailment-paralysis'),true);
@@ -250,12 +241,13 @@ console.log('PASS library: summoned units counted individually, idempotence and 
  assert.equal(g.run("libraryItemDetails(weapon('healingPotion'))[0][0]"),'職業');
 }
 
-// 077: details stay inline; the game page no longer carries a library or detail dialog.
-for(const file of ['dist/index.html','dist/library.html'])assert.equal(require('node:fs').readFileSync(file,'utf8').includes('librarydetaildialog'),false);
-assert.equal(require('node:fs').readFileSync('dist/index.html','utf8').includes('id="librarydialog"'),false);
-// The page builds every entry with textContent; nothing from data is parsed as markup.
-assert.equal(/innerHTML|insertAdjacentHTML|outerHTML/.test(require('node:fs').readFileSync('dist/library-page.js','utf8')),false);
-console.log('PASS library: no library or detail dialog on the game page; library page uses text nodes only');
+// Details stay inline and every entry is built with text nodes.
+const fs = require('node:fs');
+const html = fs.readFileSync('dist/index.html','utf8');
+assert.match(html,/<section id="library"/);
+assert.doesNotMatch(html,/id="library(?:detail)?dialog"/);
+assert.doesNotMatch(fs.readFileSync('dist/library.js','utf8'),/innerHTML|insertAdjacentHTML|outerHTML/);
+console.log('PASS library: the dedicated screen shows inline details using text nodes');
 
 // 080: stable level grouping and item kinds.
 {

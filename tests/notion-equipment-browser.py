@@ -5,7 +5,7 @@ import os
 import sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-from library_page import open_library, show, back_to_town
+from library_screen import open_library, show, back_to_town
 
 URL = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:8000/'
 ITEMS = {

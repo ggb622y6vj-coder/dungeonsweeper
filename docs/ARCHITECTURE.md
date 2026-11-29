@@ -4,10 +4,9 @@
 
 | パス | 役割 |
 |---|---|
-| dist/index.html | ゲーム画面のHTML・CSS・dialog・script読込順 |
-| dist/library.html | 図書館ページ（独立ページ、専用CSS）。ash-v1を読むだけで書き込まない |
-| dist/library-page.js | 図書館ページの描画・検索・絞り込み・URLへの表示状態保存・キー操作 |
-| dist/library.js | 図鑑の記録（ゲーム側）と、ページ・テスト共用のデータ化 `libraryCatalog`・検索 `librarySelect` |
+| dist/index.html | 町・迷宮・図書館を含むゲーム画面のHTML・CSS・dialog・script読込順 |
+| dist/library.js | 図鑑の記録、実行中の状態からのデータ化 `libraryCatalog`、検索 `librarySelect`、図書館画面の描画 |
+| dist/keynav.js | 町・図書館などの操作対象の管理、キー操作、フォーカス復帰 |
 | dist/game.js | 中央状態s、迷宮生成、移動、戦闘、描画、保存、ログ、商店・宝箱 |
 | dist/combatui.js | 順番コマンド、対象選択、行動確認 |
 | dist/recruits.js | キャラクター生成、登録・編成・抹消、登録簿の保存復元 |

@@ -1,11 +1,11 @@
-"""060: identified library-page monster fields, order, nF floors, ailment/other tags and CSV values.
+"""060: identified library screen monster fields, order, nF floors, ailment/other tags and CSV values.
 Run: /tmp/pyv/bin/python tests/library-fields-browser.py [http://127.0.0.1:8000/]
 """
 import os
 import sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-from library_page import open_library, show, primary_floor
+from library_screen import open_library, show, primary_floor
 
 url = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8000/'
 chrome_path = os.environ.get('CHROME_PATH') or next((p for p in (

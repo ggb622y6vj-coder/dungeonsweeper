@@ -95,6 +95,7 @@
   stack=stack.filter(d=>dialogs.includes(d));
   for(const d of dialogs)if(!stack.includes(d))stack.push(d);
   if(stack.length){const d=stack[stack.length-1];return {id:d,kind:'dialog',roots:[d]};}
+  if(visible($('#library')))return {id:'library',kind:'library',roots:[$('#libraryback'),$('.library-top')]};
   if(typeof allyTargetPick!=='undefined'&&allyTargetPick){
    const candidates=keyboard&&allyTargetPick.keyboardCandidates?allyTargetPick.keyboardCandidates():allyTargetPick.candidates();
    const targets=[...doc.querySelectorAll('#party .targetable')];
@@ -122,9 +123,10 @@
   if(hint){
    if(hint.hidden!==!hints)hint.hidden=!hints;
    const reason=keyboard&&disabled(selected)?`　${selected.title||'選択できません'}`:'';
-   const value=layer?.id==='explore:'
-    ? '探索　W/S・↑/↓：前進/後退　A/D・←/→：旋回　Q/E：横移動　F：旗　G：旗種　M：地図　C：ステータス'
-    : `${labels[layer?.kind]||'選択'}　W/A/S/D・矢印：選択　Space・Enter：決定　Esc：${layer?.id==='chest'?'何もしない':'戻る'}${layer?.items?.some(el=>el.getAttribute('role')==='tab')?'　Q/E：タブ':''}${reason}`;
+   let value;
+   if(layer?.kind==='library')value='図書館　A/D・←/→・Q/E：タブ　/：検索　Esc：町へ戻る';
+   else if(layer?.id==='explore:')value='探索　W/S・↑/↓：前進/後退　A/D・←/→：旋回　Q/E：横移動　F：旗　G：旗種　M：地図　C：ステータス';
+   else value=`${labels[layer?.kind]||'選択'}　W/A/S/D・矢印：選択　Space・Enter：決定　Esc：${layer?.id==='chest'?'何もしない':'戻る'}${layer?.items?.some(el=>el.getAttribute('role')==='tab')?'　Q/E：タブ':''}${reason}`;
    if(hint.textContent!==value)hint.textContent=value;
   }
   if(toggle){toggle.setAttribute('aria-pressed',String(hints));const value='キーヒント：'+(hints?'表示':'非表示');if(toggle.textContent!==value)toggle.textContent=value;}
@@ -156,6 +158,7 @@
  function defaultItem(items){
   if(layer?.id==='boss')return $('#bossno');
   if(layer?.id==='stairs')return $('#bossyes');
+  if(layer?.kind==='library')return items.find(el=>el.matches('[role="tab"][aria-selected="true"]'));
   if(keyboard&&layer?.id?.id==='statsdialog')return items.find(el=>el.matches('.statcard'))||items[0];
   const defaults=items.filter(el=>el.hasAttribute('data-key-default'));
   return defaults.find(el=>!el.hasAttribute('data-key-back'))||defaults[0]||items.find(el=>!el.hasAttribute('data-key-back'))||items[0]||null;
@@ -169,14 +172,15 @@
    let target=resolve(savedSelection,layer.items);
    if(changed){
     // Only restore into the active layer; chained reports/target picking take priority.
-    const opener=previous?.kind==='dialog'&&!previous.id.open?resolve(openers.get(previous.id),layer.items):null;
+    const opener=previous?.kind==='library'&&next.kind==='town'?$('#libraryopen')
+     :previous?.kind==='dialog'&&!previous.id.open?resolve(openers.get(previous.id),layer.items):null;
     // Ally cancellation explicitly focuses its spell/item command after render.
     // Do not replace that newly created button with the first command.
     const cancelled=previous?.kind==='ally'&&next.kind==='command'&&layer.items.includes(doc.activeElement)?doc.activeElement:null;
     target=cancelled||opener||defaultItem(layer.items);
    }
    if(!target)target=defaultItem(layer.items);
-   if(changed||target!==selected)focus(target,changed||keyboard);
+   if(changed||target!==selected)focus(target,keyboard||(changed&&next.kind!=='library'));
    else paint();
    updateHint();
   }finally{syncing=false;}
@@ -266,6 +270,9 @@
    return;
   }
   sync();
+  if(layer.kind==='library'&&e.key==='/'){
+   consume(e);keyboard=true;doc.documentElement.classList.add('keynav-keyboard');focus($('#librarysearch'));return;
+  }
   if(layer.kind==='dialog'&&layer.id.id==='mapdialog'&&e.key.toLowerCase()==='m'){
    consume(e);if(!e.repeat)back();return;
   }
@@ -290,7 +297,7 @@
   if(e.key==='Escape'){
    consume(e);
    if(e.repeat)return;
-   if(inField){
+   if(inField&&layer.kind!=='library'){
     const adjacent=doc.getElementById(e.target.getAttribute('data-key-exit'));
     focus(layer.items.includes(adjacent)?adjacent:layer.items.find(el=>el.hasAttribute('data-key-back')&&!disabled(el))||defaultItem(layer.items));return;
    }
@@ -332,6 +339,4 @@
   attributeFilter:['open','hidden','disabled','aria-disabled','style','class','data-key-context']});
  api.sync=sync;api.current=()=>selected;api.layer=()=>layer?.kind;
  sync();
- // Back from the library page (index.html#library): resume on its button.
- if(location.hash==='#library'){history.replaceState(null,'',location.pathname+location.search);const button=$('#libraryopen');if(layer.items.includes(button))button.focus();}
 })(globalThis);

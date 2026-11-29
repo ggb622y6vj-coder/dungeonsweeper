@@ -98,10 +98,10 @@ with sync_playwright() as p:
             page.keyboard.press(modifier + '+ArrowDown')
             assert page.locator('.kfocus').get_attribute('id') == before
 
-        # The library page keeps horizontal tab activation; Esc returns to town on its button.
+        # The library screen keeps horizontal tab activation; Esc returns to town on its button.
         tab_to(page, '#libraryopen')
         page.keyboard.press('Space')
-        page.wait_for_url('**/library.html*')
+        page.locator('#library').wait_for(state='visible')
         assert focused(page, '#librarytab-monsters')
         for key, expected in [('d', 'items'), ('a', 'monsters'),
                               ('ArrowRight', 'items'), ('ArrowLeft', 'monsters')]:
@@ -110,9 +110,8 @@ with sync_playwright() as p:
             assert page.locator('#librarytab-' + expected).get_attribute('aria-selected') == 'true'
         page.keyboard.press('Enter')
         page.keyboard.press('Escape')
-        page.wait_for_url('**/index.html*')
+        page.locator('#town').wait_for(state='visible')
         page.wait_for_function("document.activeElement?.id==='libraryopen'")
-        assert page.url.endswith('/index.html'), page.url
         page.keyboard.press('s')
         assert page.locator('.kfocus').get_attribute('id') != 'libraryopen'
         page.keyboard.press('w')

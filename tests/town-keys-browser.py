@@ -247,10 +247,12 @@ with sync_playwright() as p:
             assert page.locator('#shopdialog').evaluate('(e)=>e.scrollTop>0')
         escape(page, '#shopdialog', '#town')
 
-        # The library page: A/D and Q/E cycle the tabs, every entry is listed,
-        # entries are not focusable, / reaches the search box and Esc backs out step by step.
+        # The library screen: A/D and Q/E cycle the tabs, every entry is listed,
+        # entries are not focusable, / reaches the search box and Esc returns to town.
         choose(page, '#libraryopen')
-        page.wait_for_url('**/library.html*')
+        page.locator('#library').wait_for(state='visible')
+        assert page.locator('#town').is_hidden()
+        ring(page, '#librarytab-monsters')
         tabs = ['monsters', 'items', 'spells']
         for key, expected in [('d','items'),('d','spells'),('d','monsters'),
                               ('a','spells'),('a','items'),('a','monsters'),
@@ -291,9 +293,7 @@ with sync_playwright() as p:
         assert page.locator('#librarysearch').input_value() == 'qe', 'letters reach the search box'
         assert page.locator('#librarytab-monsters').get_attribute('aria-selected') == 'true'
         page.keyboard.press('Escape')
-        assert focused(page, '#librarytab-monsters') and page.url.endswith('library.html#tab=monsters&q=qe')
-        page.keyboard.press('Escape')
-        page.wait_for_url('**/index.html*')
+        page.locator('#library').wait_for(state='hidden')
         page.wait_for_selector('#town')
         page.wait_for_function("document.activeElement?.id==='libraryopen'")
         assert page.locator('#town').is_visible()

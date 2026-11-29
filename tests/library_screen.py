@@ -1,14 +1,10 @@
-"""Helpers for browser tests that visit the library page (dist/library.html).
-
-The town's 図書館 button saves the game and navigates to library.html, which reads
-ash-v1 without writing it. These helpers open it, narrow the list, and return.
-"""
+"""Helpers for the in-game library screen."""
 
 
 def open_library(page):
-    """Click 図書館 in town and wait until the library page has rendered its entries."""
+    """Open 図書館 and wait for its visible screen and entries."""
     page.locator('#libraryopen').click()
-    page.wait_for_url('**/library.html*')
+    page.locator('#library').wait_for(state='visible')
     page.wait_for_selector('#librarybody > *')
 
 
@@ -26,7 +22,6 @@ def primary_floor(page, monster_id):
 
 
 def back_to_town(page):
-    """Return to the game page and wait until the save has been restored."""
+    """Return to the town screen."""
     page.locator('#libraryback').click()
-    page.wait_for_url('**/index.html*')
-    page.wait_for_function("typeof s!=='undefined' && typeof render==='function' && !!document.querySelector('#libraryopen')")
+    page.locator('#town').wait_for(state='visible')

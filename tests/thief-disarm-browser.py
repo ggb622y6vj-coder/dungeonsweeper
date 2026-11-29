@@ -4,7 +4,7 @@ Screenshots default to /tmp (do not overwrite committed docs/devlog/reports/075-
 import os, sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-from library_page import open_library, show, back_to_town
+from library_screen import open_library, show, back_to_town
 out=Path(os.environ.get('THIEF_DISARM_SCREENSHOT_DIR','/tmp/thief-disarm-browser'))
 out.mkdir(parents=True,exist_ok=True)
 chrome_path=os.environ.get('CHROME_PATH') or next((p for p in (

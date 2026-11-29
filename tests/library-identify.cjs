@@ -13,7 +13,7 @@ assert.equal(g.run("libraryProgressText(libraryCatalog().progress)").split(' · 
 assert.equal(g.run("e.subtext"),g.run("enemyDefinition('slime').unknown"));
 assert.equal(g.run('e.facts.length'),10,'identified entry keeps details');
 assert.equal(g.run('e.sprite'),'assets/monsters/slime.png');
-assert.equal(require('node:fs').readFileSync('dist/library.html','utf8').includes('librarydetaildialog'),false,'no detail dialog');
+assert.equal(require('node:fs').readFileSync('dist/index.html','utf8').includes('librarydetaildialog'),false,'no detail dialog');
 const saved=g.run("save();localStorage.getItem('ash-v1')");
 assert.equal(game(saved).run('s.library.monsters.slime.identified'),true);
 g.run("s.library.monsters={slime:{count:2,firstFloor:1},wolf:{seen:true,count:0}};s.library.monsterIdentifyVersion=1;var es=libraryCatalog().monsters;var sl=es.find(x=>x.key==='monster-slime'),wo=es.find(x=>x.key==='monster-wolf')");

@@ -5,7 +5,7 @@ Run: /tmp/pyv/bin/python tests/notion-sync-browser.py [http://127.0.0.1:8000/]
 import json, os, sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-from library_page import open_library, show, back_to_town
+from library_screen import open_library, show, back_to_town
 
 root = Path(__file__).resolve().parent.parent
 spells = json.loads((root / 'data/notion-spells.json').read_text())

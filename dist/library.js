@@ -140,15 +140,193 @@ function librarySelect(entries,{q='',floor='',race='',status='',kind='',job='',c
   &&(!set(floor)||e.floors?.includes(Number(floor)))&&(!set(race)||e.race===race)&&(!set(status)||e.status===status)
   &&(!set(kind)||e.kind===kind)&&(!set(job)||e.job===Number(job))&&(!set(cls)||e.classes?.includes(Number(cls))));
 }
-// Town-only: the page reads ash-v1, so the latest state is saved before leaving.
-function openLibraryPage(){
- if(s.area!=='town'||!idle()||s.done)return false;
- if(!save()){
-  $('#townnotice').textContent='冒険データを保存できなかったため、図書館を開けませんでした。';
-  return false;
- }
- // Keyboard players land on the category tabs; touch and mouse players get no focus ring.
- try{if(document.documentElement?.classList?.contains('keynav-keyboard'))sessionStorage.setItem('ash-library-keys','1')}catch{}
- location.assign('library.html');return true;
+// The library is a town screen. Its view state is independent of the adventure.
+let libraryOpen = false;
+function libraryUI() {
+  const CATEGORIES = ['monsters', 'items', 'spells'];
+  const FILTERS = {
+    monsters: ['floor', 'race', 'status'],
+    items: ['kind', 'cls', 'status'],
+    spells: ['job', 'status'],
+  };
+  const STATUS_LABELS = {
+    monsters: [['known', '識別済み'], ['seen', '遭遇のみ'], ['unknown', '未遭遇']],
+    items: [['known', '入手済み'], ['unknown', '未入手']],
+    spells: [['known', '習得済み'], ['unknown', '未習得']],
+  };
+
+  const view = {};
+  let catalog, previousHash;
+  const filterOptions = {
+    floor: libraryMonsterFloors().map(f => [String(f), `${f}F`]),
+    race: [...new Set(ENEMIES.map(d => d.race))].map(r => [r, r]),
+    kind: LIBRARY_ITEM_KINDS,
+    cls: CLASSES.map((c, i) => [String(i), c.name]),
+    job: LIBRARY_SPELL_JOBS.map(([id, label]) => [String(id), label]),
+  };
+  const filterKeys = [...Object.keys(filterOptions), 'status'];
+
+  function fillSelect(key, options) {
+    $('#libraryfilter-' + key).replaceChildren(...[['', 'すべて'], ...options].map(([value, label]) => {
+      const option = libraryElement('option', label);
+      option.value = value;
+      return option;
+    }));
+  }
+  for (const [key, options] of Object.entries(filterOptions)) fillSelect(key, options);
+
+  function sprite(entry) {
+    const box = document.createElement('div');
+    box.className = 'library-sprite';
+    function missingSprite() {
+      box.className = 'library-sprite missing';
+      box.replaceChildren(libraryElement('span', '？'));
+    }
+    if (entry.sprite) {
+      const img = document.createElement('img');
+      img.src = entry.sprite;
+      img.alt = '';
+      img.width = img.height = 96;
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      img.addEventListener('error', missingSprite, { once: true });
+      box.append(img);
+    } else {
+      missingSprite();
+    }
+    return box;
+  }
+
+  // Sprite, then the title block, then the facts list as a direct child (as in the old dialog).
+  function card(entry) {
+    const el = document.createElement('article');
+    el.className = 'library-entry';
+    el.setAttribute('data-status', entry.status);
+    if (entry.key) el.setAttribute('data-library-entry', entry.key);
+    if (entry.category === 'monsters') el.append(sprite(entry));
+    const title = document.createElement('div');
+    title.className = 'library-title';
+    const heading = libraryElement('h4', entry.name + (entry.mark ? ' ' + entry.mark : ''));
+    for (const tag of entry.tags) {
+      const label = libraryElement('span', tag.label);
+      label.className = `ailment-tag ailment-${tag.kind}`;
+      heading.append(label);
+    }
+    title.append(heading);
+    if (entry.subtext) {
+      const sub = libraryElement('small', entry.subtext);
+      sub.className = 'library-subtext';
+      title.append(sub);
+    }
+    el.append(title);
+    if (entry.facts.length) {
+      const list = document.createElement('dl');
+      for (const [label, value] of entry.facts) list.append(libraryElement('dt', label), typeof value === 'string' ? libraryElement('dd', value) : libraryTags(value.tags));
+      el.append(list);
+    }
+    return el;
+  }
+
+  function renderLibrary() {
+    for (const key of CATEGORIES) {
+      const tab = $('#librarytab-' + key);
+      const active = key === view.tab;
+      tab.setAttribute('aria-selected', String(active));
+      tab.tabIndex = active ? 0 : -1;
+    }
+    const activeFilters = FILTERS[view.tab];
+    fillSelect('status', STATUS_LABELS[view.tab]);
+    for (const key of filterKeys) {
+      const select = $('#libraryfilter-' + key);
+      const label = $('.library-controls label:has(#libraryfilter-' + key + ')');
+      label.hidden = !activeFilters.includes(key);
+      const options = key === 'status' ? STATUS_LABELS[view.tab] : filterOptions[key];
+      if (!options.some(([value]) => value === view[key])) view[key] = '';
+      select.value = view[key];
+    }
+    const search = $('#librarysearch');
+    if (search.value !== view.q) search.value = view.q;
+    const filters = Object.fromEntries(['q', ...activeFilters].map(key => [key, view[key]]));
+    const shown = librarySelect(catalog[view.tab], filters);
+    const body = $('#librarybody');
+    body.setAttribute('aria-labelledby', 'librarytab-' + view.tab);
+    body.setAttribute('data-category', view.tab);
+    const children = [];
+    let group;
+    for (const entry of shown) {
+      if (entry.group !== group) {
+        group = entry.group;
+        children.push(libraryElement('h3', entry.groupLabel));
+      }
+      children.push(card(entry));
+    }
+    if (!shown.length) {
+      const empty = libraryElement('p', '該当する記録はありません。');
+      empty.className = 'library-empty';
+      children.push(empty);
+    }
+    body.replaceChildren(...children);
+    $('#librarycount').textContent = `${shown.length}件 / ${catalog[view.tab].length}件`;
+    if (globalThis.history) {
+      const params = new URLSearchParams({ tab: view.tab });
+      for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value);
+      history.replaceState(null, '', '#' + params);
+    }
+  }
+
+  function openLibrary() {
+    if (libraryOpen || s.area !== 'town' || !idle() || s.done) return;
+    const hash = globalThis.location?.hash || '';
+    const params = hash ? new URLSearchParams(hash.slice(1)) : null;
+    const tab = params?.get('tab');
+    const restore = CATEGORIES.includes(tab);
+    previousHash = restore ? '' : hash;
+    view.tab = restore ? tab : 'monsters';
+    for (const key of ['q', ...filterKeys]) view[key] = restore ? params.get(key) || '' : '';
+    catalog = libraryCatalog();
+    $('#libraryprogress').textContent = libraryProgressText(catalog.progress);
+    renderLibrary();
+    libraryOpen = true;
+    renderTownScreen();
+    globalThis.scrollTo?.(0, 0);
+    globalThis.KeyNav?.sync();
+  }
+
+  $('#libraryopen').onclick = openLibrary;
+  $('#libraryback').onclick = () => {
+    if (!libraryOpen) return;
+    libraryOpen = false;
+    renderTownScreen();
+    if (globalThis.history) history.replaceState(null, '', location.pathname + location.search + previousHash);
+    globalThis.KeyNav?.sync();
+  };
+  for (const key of CATEGORIES) {
+    $('#librarytab-' + key).onclick = () => {
+      if (view.tab === key) return;
+      view.tab = key;
+      renderLibrary();
+      globalThis.scrollTo?.(0, 0);
+    };
+  }
+  $('#librarysearch').addEventListener('input', e => {
+    view.q = e.target.value;
+    renderLibrary();
+  });
+  for (const key of filterKeys) {
+    $('#libraryfilter-' + key).addEventListener('change', e => {
+      view[key] = e.target.value;
+      renderLibrary();
+    });
+  }
+  $('#libraryreset').onclick = () => {
+    for (const key of ['q', ...FILTERS[view.tab]]) view[key] = '';
+    renderLibrary();
+    $('#librarysearch').focus();
+  };
+
+  // Restore the displayed tab and filters after reloading the game in town.
+  if (globalThis.location?.hash && !document.querySelector('dialog[open]')) {
+    const tab = new URLSearchParams(location.hash.slice(1)).get('tab');
+    if (CATEGORIES.includes(tab)) openLibrary();
+  }
 }
-function libraryUI(){$('#libraryopen').onclick=openLibraryPage}

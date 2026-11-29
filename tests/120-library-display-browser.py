@@ -1,11 +1,11 @@
-"""120: library page monster fields, grid layout and header progress at desktop and mobile widths.
+"""120: library screen monster fields, grid layout and header progress at desktop and mobile widths.
 Run: python3 tests/120-library-display-browser.py [http://127.0.0.1:8000/]
 """
 import os
 import sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-from library_page import open_library, show
+from library_screen import open_library, show
 
 url = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8000/'
 chrome_path = os.environ.get('CHROME_PATH') or next((p for p in (
@@ -61,7 +61,7 @@ with sync_playwright() as p:
         assert progress_box and back_box and back_box['x'] < progress_box['x'] + progress_box['width']
         assert progress_box['x'] + progress_box['width'] <= width
 
-        # Every monster is on one page, grouped under nF headings in primary-floor order.
+        # Every monster is on the same screen, grouped under nF headings in primary-floor order.
         headings = page.locator('#librarybody h3').all_inner_texts()
         assert headings == [f'{f}F' for f in sorted({d['floor'] for d in expected})], headings
         for floor in sorted({d['floor'] for d in expected}):

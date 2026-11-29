@@ -1,5 +1,5 @@
 from playwright.sync_api import sync_playwright
-from library_page import open_library, show, back_to_town
+from library_screen import open_library, show, back_to_town
 import os,sys
 from pathlib import Path
 
@@ -33,7 +33,7 @@ with sync_playwright() as p:
    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
    assert page.locator('#libraryback').evaluate('(e)=>{const r=e.getBoundingClientRect();return r.top>=0 && r.bottom<=innerHeight}')
   back_to_town(page);assert page.locator('#town').is_visible()
-  open_library(page);page.keyboard.press('Escape');page.wait_for_url('**/index.html*');page.wait_for_selector('#town')
+  open_library(page);page.keyboard.press('Escape');page.wait_for_selector('#town')
   page.locator('#trainingopen').click()
   assert page.locator('#trainingtab-create').get_attribute('aria-selected')=='true'
   assert page.locator('#trainingpanel-edit').evaluate('e=>e.hidden')

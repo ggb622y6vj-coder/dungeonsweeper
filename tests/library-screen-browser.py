@@ -1,20 +1,15 @@
-"""151: library page (dist/library.html) at 1280/390px.
+"""151 Amendment 2: in-game library at desktop and phone widths.
 
-Replaces the old floor/spell/item sub-tab tests of the library dialog. Checks the
-page reached from town: sprites by discovery state, search and filters that never
-reveal undiscovered data, URL-kept view, read-only access to ash-v1,
-layout without horizontal scroll, and the way back to town.
-Run: python3 tests/library-page-browser.py [http://127.0.0.1:8000/]
+Run: python3 tests/library-screen-browser.py [http://127.0.0.1:8000/]
 """
-import json
 import os
 import sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-from library_page import open_library, show, back_to_town
+from library_screen import open_library, show, back_to_town
 
 URL = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8000/'
-OUT = Path(os.environ.get('LIBRARY_PAGE_SCREENSHOT_DIR', '/tmp/library-page-browser'))
+OUT = Path(os.environ.get('LIBRARY_SCREEN_SCREENSHOT_DIR', '/tmp/library-screen-browser'))
 OUT.mkdir(parents=True, exist_ok=True)
 CHROME = os.environ.get('CHROME_PATH') or next((x for x in (
     '/usr/bin/chromium', '/usr/bin/google-chrome', '/usr/bin/chromium-browser') if Path(x).exists()), None)
@@ -36,10 +31,14 @@ with sync_playwright() as p:
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.on('console', lambda m: m.type == 'error' and errors.append(m.text))
         page.goto(URL)
-        page.evaluate("localStorage.removeItem('ash-v1')")
-        page.reload()
+        url = page.url
+        page.evaluate("""() => {
+            const recruit = generateRecruit('魔術師', 1);
+            registerRecruit(recruit);
+            changeRecruitParty(recruit.members.id, true);
+        }""")
+        saved = page.evaluate("localStorage.getItem('ash-v1')")
         facts = page.evaluate('''() => {
-          const r = generateRecruit('魔術師', 1); registerRecruit(r); changeRecruitParty(r.members.id, true);
           s.library.monsters = {slime: {identified: true, count: 2, seen: true}, wolf: {seen: true, count: 1},
                                 succubus: {identified: true, count: 0}};
           s.library.items = {sword: true, healingPotion: true};
@@ -47,11 +46,14 @@ with sync_playwright() as p:
           return {wolf: pick('wolf'), goblin: pick('goblin'), succubus: pick('succubus'), slime: pick('slime')};
         }''')
         open_library(page)
-        saved = page.evaluate("localStorage.getItem('ash-v1')")
+        assert page.locator('#town').is_hidden()
+        assert page.locator('#statsopen').is_hidden()
         assert page.locator('#librarytab-monsters').get_attribute('aria-selected') == 'true'
-        assert page.evaluate("document.activeElement===document.body"), 'no focus ring after a tap or click'
-        assert page.locator('#libraryprogress').inner_text() == 'モンスター 2/114 · アイテム 1/87 · 薬 1/5 · 呪文 ' + \
-            page.evaluate("String(new Set(JSON.parse(localStorage.getItem('ash-v1')).roster.flatMap(r=>r.members.known)).size)") + '/45'
+        assert page.locator('.kfocus').count() == 0, 'no keyboard focus ring after a tap or click'
+        known_spells = page.evaluate("Object.keys(s.library.spells).length")
+        assert page.locator('#libraryprogress').inner_text() == (
+            f'モンスター 2/114 · アイテム 1/87 · 薬 1/5 · 呪文 {known_spells}/45'
+        )
         assert page.locator('#librarybody .library-entry').count() == 114
         assert page.locator('#librarycount').inner_text() == '114件 / 114件'
 
@@ -66,6 +68,9 @@ with sync_playwright() as p:
         page.wait_for_function("['slime','wolf'].every(k=>document.querySelector(`[data-library-entry=monster-${k}] img`)?.complete)")
         assert slime.locator('img').evaluate('i=>i.naturalWidth') == 48
         assert wolf.locator('img').evaluate('i=>i.naturalWidth') == 48
+        assert slime.locator('img').evaluate('i=>i.getBoundingClientRect().width') == (96 if width == 1280 else 64)
+        assert 'library-sprite-tint' in slime.locator('img').evaluate('i=>getComputedStyle(i).filter')
+        assert 'brightness(0.75) saturate(0.6)' in wolf.locator('img').evaluate('i=>getComputedStyle(i).filter')
         assert wolf.locator('h4').inner_text() == facts['wolf']['unknown']
         assert facts['wolf']['name'] not in wolf.inner_text()
         assert wolf.locator('dd').all_inner_texts() == [facts['wolf']['race'], '1体']
@@ -96,14 +101,8 @@ with sync_playwright() as p:
         assert 'monster-succubus' in keys(page)
         assert page.locator('#librarybody h3').all_inner_texts()[0] == f"{facts['succubus']['floors'][0]}F"
 
-        # The view is kept in the URL across a reload.
         show(page, 'items', q='剣', kind='weapon')
-        assert page.url.endswith('library.html#tab=items&q=%E5%89%A3&kind=weapon'), page.url
-        page.reload()
-        page.wait_for_selector('#librarybody > *')
-        assert page.locator('#librarytab-items').get_attribute('aria-selected') == 'true'
-        assert page.locator('#librarysearch').input_value() == '剣'
-        assert page.locator('#libraryfilter-kind').input_value() == 'weapon'
+        assert page.url == url + '#tab=items&q=%E5%89%A3&kind=weapon'
         assert 'item-sword' in keys(page)
         assert page.locator('#libraryfilter-floor').locator('xpath=..').is_hidden()
         # Unknown items keep their id out of the page.
@@ -123,23 +122,61 @@ with sync_playwright() as p:
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
         page.screenshot(path=str(OUT / f'spells-{width}.png'))
 
-        # Reading never writes the save.
+        # Reading and returning leave the saved adventure untouched.
         assert page.evaluate("localStorage.getItem('ash-v1')") == saved
         back_to_town(page)
-        assert page.evaluate("s.area") == 'town' and page.locator('#town').is_visible()
-        assert page.evaluate("s.library.monsters.slime.count") == 2
+        assert page.locator('#library').is_hidden()
+        assert page.evaluate("document.activeElement.id") == 'libraryopen'
+        assert page.url == url and page.evaluate("s.area") == 'town'
+        assert page.evaluate("localStorage.getItem('ash-v1')") == saved
 
-        # A missing or broken save still opens the page with a notice.
-        for raw, notice in ((None, '冒険の記録がまだありません。'), ('{broken', '冒険の記録を読み込めませんでした。')):
-            page.evaluate('(raw)=>raw===null?localStorage.removeItem("ash-v1"):localStorage.setItem("ash-v1",raw)', raw)
-            page.goto(URL.rstrip('/') + '/library.html')
-            page.wait_for_selector('#librarybody > *')
-            assert page.locator('#librarynotice').inner_text() == notice
-            assert page.locator('#librarybody h4').all_inner_texts() == ['？？？'] * 114
-            stored = page.evaluate("localStorage.getItem('ash-v1')")
-            assert stored == raw, 'the library page never writes ash-v1'
+        # Reopening sees new records in memory. Regular game rendering keeps
+        # the screen open and the current search intact.
+        page.evaluate("s.library.monsters.goblin={identified:true,count:1}")
+        page.keyboard.press('Enter')
+        assert page.locator('#library').is_visible() and page.locator('#town').is_hidden()
+        assert page.evaluate("document.activeElement.id") == 'librarytab-monsters'
+        show(page, q=facts['goblin']['name'])
+        assert keys(page) == ['monster-goblin']
+        page.evaluate('render()')
+        assert page.locator('#library').is_visible() and page.locator('#town').is_hidden()
+        assert keys(page) == ['monster-goblin']
+
+        # The hash restores tab and filters on a reload of the same HTML.
+        show(page, 'items', q='剣', kind='weapon')
+        page.reload()
+        page.locator('#library').wait_for(state='visible')
+        assert page.locator('#town').is_hidden()
+        assert page.locator('#librarytab-items').get_attribute('aria-selected') == 'true'
+        assert page.locator('#librarysearch').input_value() == '剣'
+        assert page.locator('#libraryfilter-kind').input_value() == 'weapon'
+        assert 'item-sword' in keys(page)
+
+        # Keyboard shortcuts stay inside the library. Esc also works from search.
+        snapshot = page.evaluate('[s.area,s.pos,s.dir,s.gold,s.logs.length]')
+        page.locator('#librarytab-items').focus()
+        for key, tab in (('Home', 'monsters'), ('End', 'spells'), ('e', 'monsters'),
+                         ('ArrowRight', 'items'), ('a', 'monsters'), ('q', 'spells')):
+            page.keyboard.press(key)
+            assert page.evaluate("document.activeElement.id") == 'librarytab-' + tab
+            assert page.locator('#librarytab-' + tab).get_attribute('aria-selected') == 'true'
+        for key in ('w', 's', 'f', 'g', 'm', 'c'):
+            page.keyboard.press(key)
+        assert page.evaluate('[s.area,s.pos,s.dir,s.gold,s.logs.length]') == snapshot
+        assert page.locator('dialog[open]').count() == 0
+        page.keyboard.press('/')
+        assert page.evaluate("document.activeElement.id") == 'librarysearch'
+        page.locator('#librarysearch').fill('')
+        page.keyboard.type('qe')
+        assert page.locator('#librarysearch').input_value() == 'qe'
+        assert page.locator('#librarytab-spells').get_attribute('aria-selected') == 'true'
+        page.keyboard.press('Escape')
+        assert page.locator('#town').is_visible() and page.locator('#library').is_hidden()
+        assert page.evaluate("document.activeElement.id") == 'libraryopen'
+        assert page.url == url
+
         assert not errors, errors
-        print(f'PASS library page Chromium {width}px: sprites by discovery, search/filters hide undiscovered data, '
-              'URL state, read-only save, layout and return to town')
+        print(f'PASS library screen Chromium {width}px: live catalog, concealed search, sprites, layout, '
+              'tab/filter restore, keyboard isolation, and focus on return')
         context.close()
     browser.close()
