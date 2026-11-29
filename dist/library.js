@@ -40,25 +40,35 @@ function libraryGroupDice([min,max]){
  if(min===max)return String(min);
  return `1d${max-min+1}${min>=2?`+${min-1}`:''}`;
 }
-function libraryMonsterDetails(d,record){
- const groupDice=libraryGroupDice(d.groupSize);
- const resistText=`${Math.round(d.mageResist*100)}/${Math.round(d.priestResist*100)}`;
+const LIBRARY_STATUS_LABELS={poison:'毒',paralysis:'麻痺',stone:'石化',fear:'恐怖',sleep:'睡眠',silence:'沈黙'};
+// Special abilities as tags: status effects keep their party-screen colour, everything else is neutral.
+function libraryMonsterAbilities(d){
  const abilities=[];
- if(d.breath)abilities.push(`${d.breath.element}のブレス${(d.breath.statuses||[]).map(a=>`（${({poison:'毒',paralysis:'麻痺'})[a.type]}）`).join('')}`);
- for(const a of d.statuses)if(a.chance>0)abilities.push({kind:a.type,label:({poison:'毒',paralysis:'麻痺',stone:'石化',fear:'恐怖',sleep:'睡眠',silence:'沈黙'})[a.type]||a.type});
- for(const [key,label] of [['steal','アイテム奪取'],['drain','レベル吸収'],['death','即死'],['summon','仲間呼び'],['rear','後衛攻撃'],['flee','逃走']])if(d[key])abilities.push(label);
- if(d.resistance&&d.resistance!=='なし')for(const resistance of d.resistance.split(/[・、]/))abilities.push(resistance);
- const attacks=document.createElement('dd');
- if(abilities.length){for(const ability of abilities){const tag=libraryElement('span',typeof ability==='string'?ability:ability.label);tag.className=`ailment-tag ${typeof ability==='string'?'ailment-other':`ailment-${ability.kind}`}`;attacks.append(tag)}}else attacks.textContent='なし';
+ if(d.breath)abilities.push({label:`${d.breath.element}のブレス${(d.breath.statuses||[]).map(a=>`（${({poison:'毒',paralysis:'麻痺'})[a.type]}）`).join('')}`,kind:'other'});
+ for(const a of d.statuses)if(a.chance>0)abilities.push({label:LIBRARY_STATUS_LABELS[a.type]||a.type,kind:a.type});
+ for(const [key,label] of [['steal','アイテム奪取'],['drain','レベル吸収'],['death','即死'],['summon','仲間呼び'],['rear','後衛攻撃'],['flee','逃走']])if(d[key])abilities.push({label,kind:'other'});
+ if(d.resistance&&d.resistance!=='なし')for(const resistance of d.resistance.split(/[・、]/))abilities.push({label:resistance,kind:'other'});
+ return abilities;
+}
+// Facts shown for an identified monster. A value is text, or {tags} for the special abilities.
+function libraryMonsterFacts(d,record){
+ const abilities=libraryMonsterAbilities(d);
  return [
-  ['種族',d.race],['出現階',d.floors.map(f=>`${f}F`).join('・')],['集団数',groupDice],['HP',libraryDice(d.hp)],['物理ダメージ',libraryDice(d.attack)],['攻撃回数',`${d.swings}回`],['呪文抵抗（魔／僧）',resistText],
-  ['特殊能力',abilities.length?attacks:'なし'],
+  ['種族',d.race],['出現階',d.floors.map(f=>`${f}F`).join('・')],['集団数',libraryGroupDice(d.groupSize)],['HP',libraryDice(d.hp)],['物理ダメージ',libraryDice(d.attack)],['攻撃回数',`${d.swings}回`],
+  ['呪文抵抗（魔／僧）',`${Math.round(d.mageResist*100)}/${Math.round(d.priestResist*100)}`],
+  ['特殊能力',abilities.length?{tags:abilities}:'なし'],
   ...(d.mageSpellLevel||d.priestSpellLevel?[
    ['呪文Lv（魔／僧）',`${d.mageSpellLevel}／${d.priestSpellLevel}`],['詠唱率',`${Math.round(d.spell*100)}%`]
   ]:[]),
-  ['経験値',String(Number.isInteger(d.xp)?d.xp:Math.round(d.xp))],['撃破数',`${record.count}体`]
+  ['経験値',String(Number.isInteger(d.xp)?d.xp:Math.round(d.xp))],['撃破数',`${record.count||0}体`]
  ];
 }
+function libraryTags(tags){
+ const dd=document.createElement('dd');
+ for(const {label,kind} of tags){const tag=libraryElement('span',label);tag.className=`ailment-tag ailment-${kind}`;dd.append(tag)}
+ return dd;
+}
+function libraryMonsterDetails(d,record){return libraryMonsterFacts(d,record).map(([label,value])=>[label,typeof value==='string'?value:libraryTags(value.tags)])}
 function libraryItemDetails(w){
  const medicine=w.kind==='medicine',shop=!medicine&&w.shop!==false;
  const performance=medicine?w.description:w.part?`AC −${w.ac}`:
@@ -67,94 +77,75 @@ function libraryItemDetails(w){
   ['性能',performance],...(w.desc?[['追加効果',w.desc]]:[]),['価格',`${Number.isFinite(w.price)?w.price+' G':'購入価格なし'} / 売却 ${w.sell} G`],
   ['入手先',shop?'店売り・迷宮':'迷宮限定']];
 }
+function librarySpellDetails(spell){
+ return [['消費MP',spell.id==='dumapic'||spell.id==='floodfill'?`${spell.mp}（使用ごとに倍増）`:String(spell.mp)],
+  ['使用場所',({field:'探索',battle:'戦闘',both:'探索・戦闘',chest:'宝箱'})[spell.where]||spell.where],['効果',spell.description]];
+}
 function libraryElement(tag,text){const el=document.createElement(tag);el.textContent=text;return el}
-function libraryEntry(name,details,key=null,subtext=''){
- const entry=document.createElement('article');entry.className='library-entry';
- entry.append(libraryElement('h4',name));
- if(subtext){const sub=libraryElement('small',subtext);sub.className='library-subtext';entry.append(sub)}
- if(key)entry.setAttribute('data-library-entry',key);
- if(details){
-  const list=document.createElement('dl');
-  for(const [label,value] of details){list.append(libraryElement('dt',label));const dd=typeof value==='string'?libraryElement('dd',value):value;list.append(dd)}
-  entry.append(list);
- }
- return entry;
-}
 function libraryMonsterFloors(){return [...new Set(ENEMIES.map(d=>d.floors[0]))].sort((a,b)=>a-b)}
-function renderLibrary(tab='monsters',spellJob=1,itemKind='weapon',monsterFloor=libraryMonsterFloors()[0]){
- ensureLibrary();
- const monsterCount=ENEMIES.filter(d=>s.library.monsters[d.id]?.identified).length;
- const itemCount=WEAPONS.filter(w=>s.library.items[w.id]).length;
- $('#libraryprogress').textContent=`モンスター ${monsterCount}/${ENEMIES.length} · アイテム ${itemCount}/${WEAPONS.length}`;
- for(const name of ['monsters','items','spells']){
-  const button=$('#librarytab-'+name),active=name===tab;
-  button.setAttribute('aria-selected',String(active));button.tabIndex=active?0:-1;
- }
- const body=$('#librarybody');body.replaceChildren();body.setAttribute('aria-labelledby','librarytab-'+tab);
- const spellTabs=$('#library-spell-tabs');spellTabs.hidden=tab!=='spells';
- for(const job of [1,2]){
-  const button=$('#libraryspelltab-'+job),active=tab==='spells'&&job===spellJob;
-  button.setAttribute('aria-selected',String(active));button.tabIndex=active?0:-1;
- }
- const itemTabs=$('#library-item-tabs');itemTabs.hidden=tab!=='items';
- for(const kind of ['weapon','head','body','feet','medicine']){
-  const button=$('#libraryitemtab-'+kind),active=tab==='items'&&kind===itemKind;
-  button.setAttribute('aria-selected',String(active));button.tabIndex=active?0:-1;
- }
- const monsterTabs=$('#library-monster-tabs');monsterTabs.hidden=tab!=='monsters';
- body.classList.toggle('library-monsters',tab==='monsters');
- for(const floor of libraryMonsterFloors()){
-  const button=$('#librarymonstertab-'+floor),active=tab==='monsters'&&floor===monsterFloor;
-  button.setAttribute('aria-selected',String(active));button.tabIndex=active?0:-1;
- }
- if(tab==='monsters'){
-  for(const d of ENEMIES.filter(d=>d.floors[0]===monsterFloor)){
-   const record=s.library.monsters[d.id],identified=!!record?.identified,seen=!!record?.seen||record?.count>0;
-   const mark=d.id==='labyrinthlord'?' ★ 迷宮の主':d.boss?' ◆ 守護者':'';
-   let entry;
-   if(identified)entry=libraryEntry(d.name+mark,libraryMonsterDetails(d,record),'monster-'+d.id,d.unknown||'');
-   else if(seen)entry=libraryEntry(d.unknown||'？？？',[['撃破数',`${record.count||0}体`]],'monster-'+d.id);
-   else entry=libraryEntry('？？？',null,'monster-'+d.id);
-   body.append(entry);
-  }
- }else if(tab==='items'){
-  for(const w of [...WEAPONS,...MEDICINES].filter(w=>(w.kind==='medicine'?'medicine':w.part||'weapon')===itemKind)){
-   const known=!!s.library.items[w.id];
-   const entry=libraryEntry(known?w.name:'？？？',known?libraryItemDetails(w):null,known?'item-'+w.id:null);
-   if(known&&itemKind==='weapon'){
-    const tag=libraryElement('span',w.range==='ranged'?'遠距離':'近距離');tag.className='ailment-tag ailment-other';entry.children[0].append(tag);
-   }
-   body.append(entry);
-  }
- }
- if(tab==='spells'){
-  // Permanent record: a spell stays discovered once any adventurer has learned it.
-  recordLibrarySpells();
-  let level;
-  for(const spell of MAGIC.filter(spell=>spell.job===spellJob).sort((a,b)=>a.level-b.level)){
-  if(spell.level!==level){level=spell.level;body.append(libraryElement('h3',`Lv.${level}`))}
-  const known=!!s.library.spells[spell.id];
-  body.append(libraryEntry(known?spell.name:'？？？',known?[['消費MP',spell.id==='dumapic'||spell.id==='floodfill'?`${spell.mp}（使用ごとに倍増）`:String(spell.mp)],['使用場所',({field:'探索',battle:'戦闘',both:'探索・戦闘',chest:'宝箱'})[spell.where]||spell.where],
-   ['効果',spell.description]]:null,'spell-'+spell.id));
-  }
- }
- body.scrollTop=0;
+const LIBRARY_ITEM_KINDS=[['weapon','武器'],['head','頭'],['body','胴体'],['feet','足'],['medicine','薬']];
+const LIBRARY_SPELL_JOBS=[[1,'魔法使い'],[2,'僧侶']];
+function libraryItemKind(w){return w.kind==='medicine'?'medicine':w.part||'weapon'}
+// Hiragana/katakana, full/half width and case are treated alike when searching.
+function libraryNormalize(text){return String(text).normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60)).replace(/\s+/g,' ').trim()}
+function librarySearchText(entry){
+ const facts=entry.facts.flatMap(([label,value])=>[label,typeof value==='string'?value:value.tags.map(t=>t.label).join(' ')]);
+ return libraryNormalize([entry.name,entry.mark,entry.subtext,...entry.tags.map(t=>t.label),...facts].filter(Boolean).join(' '));
 }
-function libraryUI(){
- const monsterTabs=$('#library-monster-tabs');monsterTabs.replaceChildren();
- for(const floor of libraryMonsterFloors()){
-  const button=libraryElement('button',String(floor));button.id='librarymonstertab-'+floor;
-  button.setAttribute('role','tab');button.setAttribute('aria-controls','librarybody');
-  button.setAttribute('aria-selected','false');button.tabIndex=-1;
-  monsterTabs.append(button);
-  $('#librarymonstertab-'+floor).onclick=()=>renderLibrary('monsters',1,'weapon',floor);
- }
- $('#libraryopen').onclick=()=>{if(s.area!=='town'||!idle()||s.done)return;renderLibrary();$('#librarydialog').showModal()};
- $('#libraryclose').onclick=()=>$('#librarydialog').close();
- for(const tab of ['monsters','items','spells']){
-  const button=$('#librarytab-'+tab);
-  button.onclick=()=>renderLibrary(tab);
- }
- for(const kind of ['weapon','head','body','feet','medicine'])$('#libraryitemtab-'+kind).onclick=()=>renderLibrary('items',1,kind);
- for(const job of [1,2])$('#libraryspelltab-'+job).onclick=()=>renderLibrary('spells',job);
+// The library as plain data. Only what the player has discovered is filled in, so the
+// page, its search and its filters can never reveal more than the old dialog did.
+function libraryCatalog(){
+ ensureLibrary();recordLibrarySpells();
+ const lib=s.library;
+ // Grouped by primary floor like the old floor tabs; data order within a floor.
+ const monsters=ENEMIES.map((d,order)=>({d,order})).sort((a,b)=>a.d.floors[0]-b.d.floors[0]||a.order-b.order).map(({d},order)=>{
+  const record=lib.monsters[d.id],known=!!record?.identified,seen=known||!!record?.seen||record?.count>0;
+  const status=known?'known':seen?'seen':'unknown';
+  return {key:'monster-'+d.id,category:'monsters',status,order,group:d.floors[0],groupLabel:`${d.floors[0]}F`,
+   name:known?d.name:seen?(d.unknown||'？？？'):'？？？',
+   mark:known?(d.id==='labyrinthlord'?'★ 迷宮の主':d.boss?'◆ 守護者':''):'',
+   subtext:known?d.unknown||'':'',tags:[],
+   sprite:seen?monsterSpritePath(d.id,known):'',
+   race:seen?d.race:'',floors:known?d.floors.slice():[d.floors[0]],
+   facts:known?libraryMonsterFacts(d,record):seen?[['種族',d.race],['撃破数',`${record.count||0}体`]]:[]};
+ });
+ const kindIndex=w=>LIBRARY_ITEM_KINDS.findIndex(([k])=>k===libraryItemKind(w));
+ const items=[...WEAPONS,...MEDICINES].map((w,order)=>({w,order})).sort((a,b)=>kindIndex(a.w)-kindIndex(b.w)||a.order-b.order).map(({w},order)=>{
+  const known=!!lib.items[w.id],kind=libraryItemKind(w);
+  return {key:known?'item-'+w.id:null,category:'items',status:known?'known':'unknown',order,kind,
+   group:LIBRARY_ITEM_KINDS.findIndex(([k])=>k===kind),groupLabel:LIBRARY_ITEM_KINDS.find(([k])=>k===kind)[1],
+   name:known?w.name:'？？？',mark:'',subtext:'',
+   tags:known&&kind==='weapon'?[{label:w.range==='ranged'?'遠距離':'近距離',kind:'other'}]:[],
+   classes:known?w.classes.slice():[],facts:known?libraryItemDetails(w):[]};
+ });
+ const spells=MAGIC.map((spell,order)=>({spell,order})).sort((a,b)=>a.spell.job-b.spell.job||a.spell.level-b.spell.level||a.order-b.order).map(({spell},order)=>{
+  const known=!!lib.spells[spell.id];
+  return {key:'spell-'+spell.id,category:'spells',status:known?'known':'unknown',order,job:spell.job,level:spell.level,
+   group:spell.job*100+spell.level,groupLabel:`${LIBRARY_SPELL_JOBS.find(([j])=>j===spell.job)[1]} Lv.${spell.level}`,
+   name:known?spell.name:'？？？',mark:'',subtext:'',tags:[],facts:known?librarySpellDetails(spell):[]};
+ });
+ for(const entry of [...monsters,...items,...spells])entry.search=librarySearchText(entry);
+ const count=list=>list.filter(e=>e.status==='known').length;
+ const equipment=items.filter(e=>e.kind!=='medicine'),medicine=items.filter(e=>e.kind==='medicine');
+ return {monsters,items,spells,progress:{monsters:[count(monsters),monsters.length],items:[count(equipment),equipment.length],medicine:[count(medicine),medicine.length],spells:[count(spells),spells.length]}};
 }
+function libraryProgressText(progress){
+ const [m,mt]=progress.monsters,[i,it]=progress.items,[p,pt]=progress.medicine,[sp,st]=progress.spells;
+ return `モンスター ${m}/${mt} · アイテム ${i}/${it} · 薬 ${p}/${pt} · 呪文 ${sp}/${st}`;
+}
+// Search terms must all match; filters only look at fields the entry shows.
+function librarySelect(entries,{q='',floor='',race='',status='',kind='',job='',cls=''}={}){
+ const terms=libraryNormalize(q).split(' ').filter(Boolean),set=v=>v!==''&&v!=null;
+ return entries.filter(e=>terms.every(term=>e.search.includes(term))
+  &&(!set(floor)||e.floors?.includes(Number(floor)))&&(!set(race)||e.race===race)&&(!set(status)||e.status===status)
+  &&(!set(kind)||e.kind===kind)&&(!set(job)||e.job===Number(job))&&(!set(cls)||e.classes?.includes(Number(cls))));
+}
+// Town-only: the page reads ash-v1, so the latest state is saved before leaving.
+function openLibraryPage(){
+ if(s.area!=='town'||!idle()||s.done)return false;
+ save();
+ // Keyboard players land on the category tabs; touch and mouse players get no focus ring.
+ try{if(document.documentElement?.classList?.contains('keynav-keyboard'))sessionStorage.setItem('ash-library-keys','1')}catch{}
+ location.assign('library.html');return true;
+}
+function libraryUI(){$('#libraryopen').onclick=openLibraryPage}

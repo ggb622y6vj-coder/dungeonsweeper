@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
+from library_page import open_library, show, back_to_town
 
 URL = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8000/'
 chrome = os.environ.get('CHROME_PATH') or next((p for p in (
@@ -130,13 +131,15 @@ def exercise(browser, width):
     assert page.locator('#shopgold').inner_text() == '金貨 0 G'
     assert page.locator('#shoppanel-identify').evaluate('e=>e.scrollWidth<=e.clientWidth')
     click('#shopclose')
-    click('#libraryopen')
-    click('#librarytab-items')
+    open_library(page)
+    show(page, 'items')
     assert page.locator('[data-library-entry="item-cursedStaff"] h4').inner_text().startswith('呪われた杖')
-    click('#libraryitemtab-head')
+    show(page, 'items', kind='head')
+    concealed(page.locator('#librarybody'), ['cursedHelm', '呪われた兜'])
+    show(page, 'items', q='兜')
     concealed(page.locator('#librarybody'), ['cursedHelm', '呪われた兜'])
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
-    page.reload()
+    back_to_town(page)
     assert page.evaluate("s.gold===0 && s.library.items.cursedStaff && !s.library.items.cursedHelm")
     assert not errors, errors
     context.close()

@@ -1,10 +1,11 @@
-"""120: library monster fields, grid layout and header progress at desktop and mobile widths.
+"""120: library page monster fields, grid layout and header progress at desktop and mobile widths.
 Run: python3 tests/120-library-display-browser.py [http://127.0.0.1:8000/]
 """
 import os
 import sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from library_page import open_library, show
 
 url = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8000/'
 chrome_path = os.environ.get('CHROME_PATH') or next((p for p in (
@@ -43,7 +44,7 @@ with sync_playwright() as p:
         page.goto(url)
         expected = page.evaluate('''() => {
             for (const {id} of ENEMIES) s.library.monsters[id] = {count: 1, identified: true};
-            s.library.items.sword = true;
+            s.library.items.sword = true; save();
             return ENEMIES.map(d => {
                 const [min, max] = d.groupSize;
                 const group = min === max ? String(min) : `1d${max - min + 1}${min >= 2 ? `+${min - 1}` : ''}`;
@@ -51,47 +52,35 @@ with sync_playwright() as p:
                 return {id: d.id, floor: d.floors[0], group, resist};
             });
         }''')
-        page.locator('#libraryopen').click()
-        progress = page.locator('#librarydialog .dialoghead > #libraryprogress[role="status"]')
-        close = page.locator('#librarydialog .dialoghead > #libraryprogress + #libraryclose')
-        assert progress.inner_text() == f'モンスター {len(expected)}/{len(expected)} · アイテム 1/{page.evaluate("WEAPONS.length")}'
-        progress_box, close_box = progress.bounding_box(), close.bounding_box()
-        assert progress_box and close_box
-        assert progress_box['x'] + progress_box['width'] <= close_box['x']
-        assert progress_box['y'] < close_box['y'] + close_box['height']
-        assert close_box['y'] < progress_box['y'] + progress_box['height']
+        weapons = page.evaluate('WEAPONS.length')
+        open_library(page)
+        progress = page.locator('.library-head > #libraryprogress[role="status"]')
+        back = page.locator('.library-head > #libraryback')
+        assert progress.inner_text().startswith(f'モンスター {len(expected)}/{len(expected)} · アイテム 1/{weapons} · ')
+        progress_box, back_box = progress.bounding_box(), back.bounding_box()
+        assert progress_box and back_box and back_box['x'] < progress_box['x'] + progress_box['width']
+        assert progress_box['x'] + progress_box['width'] <= width
 
-        floor_tabs = page.locator('#library-monster-tabs')
-        if width == 390:
-            buttons = floor_tabs.locator('button').evaluate_all('''buttons => buttons.map(button => ({
-                top: button.offsetTop, height: button.getBoundingClientRect().height,
-            }))''')
-            assert len(buttons) == 10
-            assert len({button['top'] for button in buttons}) == 1, buttons
-            assert all(button['height'] == 36 for button in buttons), buttons
-            assert floor_tabs.evaluate('tabs => tabs.scrollWidth > tabs.clientWidth')
-            assert any(d['floor'] == 10 for d in expected)
-
+        # Every monster is on one page, grouped under nF headings in primary-floor order.
+        headings = page.locator('#librarybody h3').all_inner_texts()
+        assert headings == [f'{f}F' for f in sorted({d['floor'] for d in expected})], headings
         for floor in sorted({d['floor'] for d in expected}):
-            floor_button = page.locator(f'#librarymonstertab-{floor}')
-            if width == 390 and floor == 10:
-                assert floor_tabs.evaluate('''tabs => {
-                    tabs.scrollLeft = tabs.scrollWidth;
-                    return tabs.scrollLeft > 0;
-                }''')
-            floor_button.click()
-            if width == 390 and floor == 10:
-                assert floor_button.get_attribute('aria-selected') == 'true'
+            page.locator('#libraryfilter-floor').select_option(str(floor))
             details = page.locator('#librarybody .library-entry dl').evaluate_all(MONSTER_DETAILS)
             monsters = [d for d in expected if d['floor'] == floor]
-            assert [entry['id'] for entry in details] == [d['id'] for d in monsters]
-            for entry, monster in zip(details, monsters):
+            # Identified monsters are also listed on the later floors they appear on, under their own floor.
+            primary = {d['id']: d['floor'] for d in expected}
+            assert [e['id'] for e in details if primary[e['id']] == floor] == [d['id'] for d in monsters], (floor, details)
+            by_id = {entry['id']: entry for entry in details}
+            for monster in monsters:
+                entry = by_id[monster['id']]
                 assert (entry['group'], entry['resist']) == (monster['group'], monster['resist']), entry
                 assert entry['tracks'] == 4 and not entry['overlap'] and not entry['overflow'], (width, entry)
                 if entry['id'] == 'slime':
                     assert (entry['group'], entry['resist']) == ('1d2+1', '0/0')
             if floor == 1:
-                page.locator('#librarydialog').screenshot(path=str(output / f'library-{width}.png'))
+                page.screenshot(path=str(output / f'library-{width}.png'))
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), 'horizontal scroll'
 
         page.locator('#librarytab-items').click()
         item_details = page.locator('#librarybody [data-library-entry="item-sword"] dl')

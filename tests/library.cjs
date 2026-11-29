@@ -11,10 +11,9 @@ assert.equal(g.run('ENEMIES.length'),114);
 assert.equal(g.run('WEAPONS.length'),87);
 assert.equal(g.run('JSON.stringify(s.library)'),'{"monsters":{},"items":{},"monsterIdentifyVersion":1,"spells":{}}');
 g.run("$('#libraryopen').onclick()");
-assert.equal(g.run("$('#librarydialog').open"),true);
-assert.equal(g.run("$('#libraryprogress').textContent"),'モンスター 0/114 · アイテム 0/87');
-g.run("$('#libraryclose').onclick()");
-assert.equal(g.run("$('#librarydialog').open"),false);
+assert.equal(g.run('JSON.stringify(location.assigned)'),'["library.html"]','town opens the library page');
+assert.notEqual(g.run("localStorage.getItem('ash-v1')"),null,'the game saves before leaving for the library page');
+assert.equal(g.run('libraryProgressText(libraryCatalog().progress)'),'モンスター 0/114 · アイテム 0/87 · 薬 0/5 · 呪文 0/45');
 g=party();
 assert.equal(g.run('Object.keys(s.library.items).length'),0,'starter equipment is not acquired loot');
 for(const format of ['rosterSaveState()','s']){
@@ -24,7 +23,7 @@ for(const format of ['rosterSaveState()','s']){
  assert.equal(migrated.run('Object.keys(s.library.monsters).length'),0);
  assert.equal(migrated.run('s.inventory[0][0]'),'sword');
 }
-console.log('PASS library: empty new/legacy saves, totals, starter exclusion and town open/close');
+console.log('PASS library: empty new/legacy saves, totals, starter exclusion and town-only page navigation');
 
 // One real turn per unit: registration happens only when the final enemy falls.
 g.run(`enterDungeon()`);g.drain();
@@ -83,9 +82,9 @@ console.log('PASS library: purchases, ranked and legacy chests/medicine, capacit
 
 g=party();
 g.run('enterDungeon()');g.drain();g.run("$('#libraryopen').onclick()");
-assert.notEqual(g.run("$('#librarydialog').open"),true,'library is town-only');
+assert.equal(g.run('location.assigned.length'),0,'library is town-only');
 g.run('enterTown();log("待機中");');g.run("$('#libraryopen').onclick()");
-assert.notEqual(g.run("$('#librarydialog').open"),true,'library cannot expose future log results');
+assert.equal(g.run('location.assigned.length'),0,'library cannot expose future log results');
 g.drain();
 assert.deepEqual(JSON.parse(g.run("JSON.stringify(libraryMonsterDetails(enemyDefinition('slime'),{count:2,firstFloor:1}).map(([k,v])=>[k,typeof v==='string'?v:[...v.children].map(x=>x.textContent).join(' ')]))")),[['種族','不定形'],['出現階','1F'],['集団数','1d2+1'],['HP','1d6+3'],['物理ダメージ','1d4'],['攻撃回数','1回'],['呪文抵抗（魔／僧）','0/0'],['特殊能力','なし'],['経験値','6'],['撃破数','2体']]);
 assert.equal(g.run("libraryMonsterDetails(ENEMIES.find(d=>d.name==='邪眼'),{count:1,firstFloor:8}).find(([label])=>label==='特殊能力')[1].children.map(x=>x.className).join(' ')").includes('ailment-paralysis'),true);
@@ -97,20 +96,24 @@ for(const [id,source] of [['plate','店売り・迷宮'],['holysword','迷宮限
 }
 console.log('PASS library: town/idle guards and source-backed monster/item details');
 
-// Render all source records to check ordering, concealed details and safe text.
-g.run("renderLibrary();var entries=$('#librarybody').children.filter(e=>e.className==='library-entry')");
-assert.equal(g.run('entries.length'),g.run('ENEMIES.filter(d=>d.floors[0]===1).length'));
-assert.equal(g.run("entries.every(e=>e.children.length===1 && e.children[0].textContent==='？？？')"),true);
+// The catalog behind the library page: ordering, concealed details and marks.
+const catalog=(g,expr)=>JSON.parse(g.run(`JSON.stringify(${expr})`));
+let monsters=catalog(g,'libraryCatalog().monsters');
+assert.equal(monsters.length,114);
+assert.ok(monsters.every(e=>e.status==='unknown'&&e.name==='？？？'&&!e.facts.length&&!e.sprite&&!e.race&&!e.subtext&&!e.mark&&e.search==='???'),'undiscovered monsters reveal nothing');
 g.run(`s.library.monsters=Object.fromEntries(ENEMIES.map(d=>[d.id,{identified:true,count:1,firstFloor:d.floor}]));
- s.library.items=Object.fromEntries([...WEAPONS,...MEDICINES].map(w=>[w.id,true]));
- var entries=libraryMonsterFloors().flatMap(f=>{renderLibrary('monsters',1,'weapon',f);return $('#librarybody').children.filter(e=>e.className==='library-entry')});`);
-assert.equal(g.run("$('#libraryprogress').textContent"),'モンスター 114/114 · アイテム 87/87');
-assert.equal(g.run("entries.every((e,i)=>e.children[0].textContent.startsWith([...ENEMIES].sort((a,b)=>a.floor-b.floor)[i].name))"),true);
-assert.equal(g.run("entries.filter(e=>e.children[0].textContent.includes('◆ 守護者')).length"),9);
-assert.equal(g.run("entries.filter(e=>e.children[0].textContent.includes('★ 迷宮の主')).length"),1);
-assert.equal(g.run("$('#librarybody').children.some(e=>e.tagName==='H3')"),false);
-assert.equal(g.run("entries.find(e=>e.children[0].textContent.startsWith('スライム')).children[2].children.length"),20);
-assert.equal(g.run("entries.find(e=>e.children[0].textContent.startsWith('スライム')).children[2].children.some(e=>e.textContent==='初撃破階')"),false);
+ s.library.items=Object.fromEntries([...WEAPONS,...MEDICINES].map(w=>[w.id,true]));`);
+monsters=catalog(g,'libraryCatalog().monsters');
+assert.match(g.run('libraryProgressText(libraryCatalog().progress)'),/^モンスター 114\/114 · アイテム 87\/87 · 薬 5\/5 · 呪文 \d+\/45$/);
+const byFloor=catalog(g,'[...ENEMIES].sort((a,b)=>a.floors[0]-b.floors[0]).map(d=>d.id)');
+assert.deepEqual(monsters.map(e=>e.key),byFloor.map(id=>'monster-'+id),'grouped by primary floor in data order');
+assert.deepEqual(monsters.map(e=>e.groupLabel),catalog(g,'[...ENEMIES].sort((a,b)=>a.floors[0]-b.floors[0]).map(d=>d.floors[0]+"F")'));
+assert.equal(monsters.filter(e=>e.mark==='◆ 守護者').length,9);
+assert.equal(monsters.filter(e=>e.mark==='★ 迷宮の主').length,1);
+const slime=monsters.find(e=>e.key==='monster-slime');
+assert.equal(slime.name,'スライム');assert.equal(slime.facts.length,10);
+assert.equal(slime.facts.some(([k])=>k==='初撃破階'),false);
+assert.equal(slime.sprite,'assets/monsters/slime.png','identified monsters use their own sprite');
 assert.equal(g.run('ENEMIES.length'),114);
 assert.deepEqual(JSON.parse(g.run("JSON.stringify(ENEMIES.filter(d=>/\\d+%/.test(JSON.stringify(libraryMonsterDetails(d,{count:1,firstFloor:1}).filter(([k])=>k!=='詠唱率').map(([k,v])=>typeof v==='string'?v:v.textContent)))).map(d=>d.id))")),[],'only casting rate may contain a percentage');
 for(const d of JSON.parse(g.run('JSON.stringify(ENEMIES)'))){
@@ -121,19 +124,44 @@ for(const d of JSON.parse(g.run('JSON.stringify(ENEMIES)'))){
  assert.deepEqual(fields,expected,d.id);
 }
 const oldRecordSave=reload(g);
-oldRecordSave.run("renderLibrary();var oldEntry=$('#librarybody').children.find(e=>e.className==='library-entry'&&e.children[0].textContent.startsWith('スライム'))");
-assert.equal(oldRecordSave.run("oldEntry.children[2].children.some(e=>e.textContent==='初撃破階')"),false);
-g.run("renderLibrary('items');var entries=$('#librarybody').children.filter(e=>e.className==='library-entry')");
-assert.equal(g.run('entries.length'),g.run('WEAPONS.filter(w=>!w.part).length'));
-assert.equal(g.run('entries.every(e=>e.children.length===2)'),true);
-g.run(`ENEMIES[0].name='<img src=x onerror=alert(1)>';WEAPONS[0].name='<script>bad()</script>';
- renderLibrary();var first=$('#librarybody').children[0].children[0];`);
-assert.equal(g.run('first.textContent'),'<img src=x onerror=alert(1)>');
-assert.equal(g.run('first.innerHTML'),undefined);
-g.run("renderLibrary('items');var first=$('#librarybody').children[0].children[0]");
-assert.equal(g.run('first.textContent'),'<script>bad()</script>');
-assert.equal(g.run('first.innerHTML'),undefined);
-console.log('PASS library: complete catalog rendering, floor order, guardian/lord marks, hidden details and textContent names');
+assert.equal(catalog(oldRecordSave,"libraryCatalog().monsters.find(e=>e.key==='monster-slime').facts").some(([k])=>k==='初撃破階'),false);
+const items=catalog(g,'libraryCatalog().items');
+assert.equal(items.filter(e=>e.kind==='weapon').length,g.run('WEAPONS.filter(w=>!w.part).length'));
+assert.ok(items.filter(e=>e.kind==='weapon').every(e=>e.tags.length===1&&e.facts.length>0));
+console.log('PASS library: complete catalog, floor order, guardian/lord marks, own sprites and hidden details');
+
+// Seen-but-unidentified monsters show the unknown name and race sprite; search and filters see only that.
+{
+ const g=game();
+ g.run("s.library.monsters={wolf:{seen:true,count:2},slime:{identified:true,count:1}};s.library.monsterIdentifyVersion=1;var wolf=enemyDefinition('wolf');var multi=ENEMIES.find(d=>d.floors.length>1&&d.id!=='wolf')");
+ const all=catalog(g,'libraryCatalog().monsters'),wolf=all.find(e=>e.key==='monster-wolf'),d=catalog(g,'wolf');
+ assert.equal(wolf.status,'seen');assert.equal(wolf.name,d.unknown);assert.equal(wolf.race,d.race);
+ assert.deepEqual(wolf.facts,[['種族',d.race],['撃破数','2体']]);
+ assert.equal(wolf.sprite,g.run("monsterSpritePath('wolf',false)"));
+ assert.match(wolf.sprite,/^assets\/monsters\/unknown\//,'race sprite until identified');
+ assert.ok(!wolf.search.includes(g.run("libraryNormalize(wolf.name)")),'the true name is not searchable');
+ const pick=(category,filters)=>catalog(g,`librarySelect(libraryCatalog().${category},${JSON.stringify(filters)}).map(e=>e.key)`);
+ assert.deepEqual(pick('monsters',{q:d.name}),[],'hidden name finds nothing');
+ assert.deepEqual(pick('monsters',{q:d.unknown}),['monster-wolf']);
+ assert.deepEqual(pick('monsters',{q:'すらいむ'}),['monster-slime'],'kana-insensitive');
+ assert.deepEqual(pick('monsters',{q:'ｽﾗｲﾑ 1f'}),['monster-slime'],'half-width and several terms');
+ assert.deepEqual(pick('monsters',{q:'スライム 獣'}),[],'all terms must match');
+ assert.ok(pick('monsters',{race:d.race}).includes('monster-wolf'));
+ assert.ok(pick('monsters',{race:d.race}).every(k=>['monster-wolf','monster-slime'].includes(k)),'race filter ignores undiscovered monsters');
+ assert.deepEqual(pick('monsters',{status:'seen'}),['monster-wolf']);
+ assert.equal(pick('monsters',{status:'unknown'}).length,112);
+ // Unknown entries filter only by their primary floor; identified ones by every floor they appear on.
+ const later=g.run('multi.floors[1]'),id=g.run('multi.id');
+ assert.equal(pick('monsters',{floor:later}).includes('monster-'+id),false);
+ g.run('s.library.monsters[multi.id]={identified:true,count:0}');
+ assert.equal(pick('monsters',{floor:later}).includes('monster-'+id),true);
+ g.run("s.library.items={sword:true,healingPotion:true}");
+ assert.deepEqual(pick('items',{q:'剣'}).includes('item-sword'),true);
+ assert.equal(catalog(g,'libraryCatalog().items').filter(e=>e.status==='unknown').every(e=>e.key===null&&e.name==='？？？'&&!e.classes.length&&!e.tags.length),true,'unknown items expose no id');
+ assert.deepEqual(pick('items',{cls:0,kind:'weapon'}),['item-sword']);
+ assert.deepEqual(pick('items',{kind:'medicine',status:'known'}),['item-healingPotion']);
+ console.log('PASS library: race sprites before identification; search and filters only see what each entry shows');
+}
 
 g=party();g.run('enterDungeon()');g.drain();
 g.run(`var summoner=ENEMIES.find(d=>d.summon>0);
@@ -148,27 +176,19 @@ const victoryReload=reload(g);
 assert.equal(victoryReload.run('Object.values(s.library.monsters)[0].count'),2,'reload during victory logs keeps final records');
 console.log('PASS library: summoned units counted individually, idempotence and reload during victory logs');
 
-// 040: spell tab hides spells no registered adventurer has learned, like other tabs.
+// 040: spells no registered adventurer has learned stay hidden, like other categories.
 {
  const g=game(null,()=>.5);
  g.run("for(const job of [1,2]){const r=generateRecruit('術者'+job,job);registerRecruit(r);changeRecruitParty(r.members.id,true);}");
- g.run("renderLibrary('spells');var entries=$('#librarybody').children.filter(e=>e.className==='library-entry');var learned=new Set(trainingRoster().flatMap(r=>r.members.known));");
- assert.equal(g.run('entries.length'),g.run('MAGIC.filter(x=>x.job===1).length'));
- assert.equal(g.run("$('#library-spell-tabs').hidden"),false);
- assert.equal(g.run("$('#libraryspelltab-1').attributes['aria-selected']"),'true');
- assert.equal(g.run("entries.every((e,i)=>MAGIC.filter(x=>x.job===1).sort((a,b)=>a.level-b.level)[i].job===1)"),true);
+ g.run("var learned=new Set(trainingRoster().flatMap(r=>r.members.known));var spells=libraryCatalog().spells;var order=[1,2].flatMap(j=>MAGIC.filter(x=>x.job===j).sort((a,b)=>a.level-b.level));");
+ assert.equal(g.run('spells.length'),g.run('MAGIC.length'));
+ assert.equal(g.run("spells.every((e,i)=>e.key==='spell-'+order[i].id&&e.job===order[i].job)"),true,'magic-user spells first, then priest, each by level');
  assert.ok(g.run('learned.size')>0&&g.run('learned.size')<g.run('MAGIC.length'));
- assert.equal(g.run("entries.every((e,i)=>{const spell=MAGIC.filter(x=>x.job===1).sort((a,b)=>a.level-b.level)[i];return learned.has(spell.id)?(e.children[0].textContent===spell.name&&e.children.length===2):(e.children[0].textContent==='？？？'&&e.children.length===1)})"),true);
- g.run("s.members[0].known.push(MAGIC.find(x=>x.job===1&&!learned.has(x.id)).id);renderLibrary('spells');var entries=$('#librarybody').children.filter(e=>e.className==='library-entry');");
- assert.equal(g.run("entries.filter(e=>e.children[0].textContent!=='？？？').length"),g.run("MAGIC.filter(x=>x.job===1&&s.library.spells[x.id]).length"));
- g.run("$('#librarybody').scrollTop=99;$('#libraryspelltab-2').onclick();var entries=$('#librarybody').children.filter(e=>e.className==='library-entry');");
- assert.equal(g.run("$('#libraryspelltab-2').attributes['aria-selected']"),'true');
- assert.equal(g.run("$('#libraryspelltab-1').attributes['aria-selected']"),'false');
- assert.equal(g.run("$('#librarybody').scrollTop"),0);
- assert.equal(g.run('entries.length'),g.run('MAGIC.filter(x=>x.job===2).length'));
- assert.equal(g.run("entries.every((e,i)=>{const spell=MAGIC.filter(x=>x.job===2).sort((a,b)=>a.level-b.level)[i];return learned.has(spell.id)?e.children[0].textContent===spell.name:e.children[0].textContent==='？？？'})"),true);
- g.run("renderLibrary('items')");assert.equal(g.run("$('#library-spell-tabs').hidden"),true);
- console.log('PASS library: spell job tabs filter by job, preserve discovery, set aria state and reset scroll');
+ assert.equal(g.run("spells.every((e,i)=>learned.has(order[i].id)?(e.name===order[i].name&&e.facts.length===3):(e.name==='？？？'&&!e.facts.length))"),true);
+ g.run("s.members[0].known.push(MAGIC.find(x=>x.job===1&&!learned.has(x.id)).id);spells=libraryCatalog().spells;");
+ assert.equal(g.run("spells.filter(e=>e.status==='known').length"),g.run('MAGIC.filter(x=>s.library.spells[x.id]).length'));
+ assert.equal(g.run("JSON.stringify(librarySelect(spells,{job:2}).map(e=>e.job))"),JSON.stringify(Array(g.run('MAGIC.filter(x=>x.job===2).length')).fill(2)));
+ console.log('PASS library: spells grouped by job and level, discovery preserved, job filter');
 }
 
 // 040b: the spell record is permanent and stored in the save like other discoveries.
@@ -185,8 +205,8 @@ console.log('PASS library: summoned units counted individually, idempotence and 
  r.run("trainingRoster().map(x=>x.members.id).forEach(deleteRecruit);");
  assert.equal(r.run('trainingRoster().length'),0);
  r=reload(r);
- r.run(`var ids=${ids};renderLibrary('spells');`);r.run("var entries=$('#librarybody').children.filter(e=>e.className==='library-entry');");
- assert.equal(r.run("entries.every((e,i)=>{const spell=MAGIC.filter(x=>x.job===1).sort((a,b)=>a.level-b.level)[i];return ids.includes(spell.id)?(e.children[0].textContent===spell.name&&e.children.length===2):(e.children[0].textContent==='？？？'&&e.children.length===1)})"),true,'learned spells stay after deleting the only learner');
+ r.run(`var ids=${ids};var entries=libraryCatalog().spells.filter(e=>e.job===1);`);
+ assert.equal(r.run("entries.every((e,i)=>{const spell=MAGIC.filter(x=>x.job===1).sort((a,b)=>a.level-b.level)[i];return ids.includes(spell.id)?(e.name===spell.name&&e.facts.length===3):(e.name==='？？？'&&!e.facts.length)})"),true,'learned spells stay after deleting the only learner');
  // Legacy save without spells: seed from party + reserve.
  const h=game(null,()=>.5);
  h.run("var a=generateRecruit('僧侶',2);registerRecruit(a);changeRecruitParty(a.members.id,true);var b=generateRecruit('術者',1);registerRecruit(b);b=trainingRoster()[1];b.members.known.push(MAGIC.find(x=>x.job===1&&x.level===5).id);");
@@ -201,74 +221,57 @@ console.log('PASS library: summoned units counted individually, idempotence and 
 // 075: spell rows omit job; equipment and medicine retain job restrictions.
 {
  const g=game();
- for(const job of [1,2]){
-  g.run(`s.library.spells=Object.fromEntries(MAGIC.map(x=>[x.id,true]));renderLibrary('spells',${job});var es=$('#librarybody').children.filter(e=>e.className==='library-entry');`);
-  assert.equal(g.run("es.every(e=>JSON.stringify(e.children[1].children.filter((_,i)=>i%2===0).map(x=>x.textContent))===JSON.stringify(['消費MP','使用場所','効果']))"),true);
- }
+ g.run('s.library.spells=Object.fromEntries(MAGIC.map(x=>[x.id,true]))');
+ assert.equal(g.run("libraryCatalog().spells.every(e=>JSON.stringify(e.facts.map(([k])=>k))===JSON.stringify(['消費MP','使用場所','効果']))"),true);
  assert.equal(g.run("libraryItemDetails(weapon('sword'))[0][0]"),'職業');
  assert.equal(g.run("libraryItemDetails(weapon('healingPotion'))[0][0]"),'職業');
 }
 
-// 077: catalog details stay inline; entries have no dialog/button behavior.
-for(const tab of ['monsters','items','spells']){
- g.run(`renderLibrary('${tab}')`);
- assert.equal(g.run("$('#librarybody').children.filter(e=>e.className==='library-entry').every(e=>!e.onclick&&e.tabIndex===undefined&&!e.attributes.role&&!e.attributes['aria-haspopup'])"),true);
-}
-assert.equal(require('node:fs').readFileSync('dist/index.html','utf8').includes('id="librarydetaildialog"'),false);
-console.log('PASS library: inline entries remain noninteractive, detail dialog removed');
+// 077: details stay inline; the game page no longer carries a library or detail dialog.
+for(const file of ['dist/index.html','dist/library.html'])assert.equal(require('node:fs').readFileSync(file,'utf8').includes('librarydetaildialog'),false);
+assert.equal(require('node:fs').readFileSync('dist/index.html','utf8').includes('id="librarydialog"'),false);
+// The page builds every entry with textContent; nothing from data is parsed as markup.
+assert.equal(/innerHTML|insertAdjacentHTML|outerHTML/.test(require('node:fs').readFileSync('dist/library-page.js','utf8')),false);
+console.log('PASS library: no library or detail dialog on the game page; library page uses text nodes only');
 
-// 080: stable level grouping and item subtabs share the spell-tab contract.
+// 080: stable level grouping and item kinds.
 {
  const g=game();
  for(const job of [1,2]){
-  g.run(`renderLibrary('spells',${job});var spells=MAGIC.filter(x=>x.job===${job}).sort((a,b)=>a.level-b.level);`);
-  assert.equal(g.run("JSON.stringify($('#librarybody').children.filter(e=>e.tagName==='H3').map(e=>e.textContent))"),g.run("JSON.stringify([...new Set(spells.map(x=>'Lv.'+x.level))])"));
-  assert.equal(g.run("JSON.stringify($('#librarybody').children.filter(e=>e.className==='library-entry').map(e=>e.attributes['data-library-entry']))"),g.run("JSON.stringify(spells.map(x=>'spell-'+x.id))"));
+  g.run(`var spells=MAGIC.filter(x=>x.job===${job}).sort((a,b)=>a.level-b.level);var es=libraryCatalog().spells.filter(e=>e.job===${job});`);
+  assert.equal(g.run("JSON.stringify([...new Set(es.map(e=>e.groupLabel))])"),g.run(`JSON.stringify([...new Set(spells.map(x=>'${job===1?'魔法使い':'僧侶'} Lv.'+x.level))])`));
+  assert.equal(g.run("JSON.stringify(es.map(e=>e.key))"),g.run("JSON.stringify(spells.map(x=>'spell-'+x.id))"));
  }
  for(const kind of ['weapon','head','body','feet','medicine']){
-  g.run(`s.library.items={};renderLibrary('items',1,'${kind}');var es=$('#librarybody').children.filter(e=>e.className==='library-entry');`);
-  assert.equal(g.run("es.every(e=>e.children.length===1&&e.children[0].textContent==='？？？'&&e.children[0].children.length===0)"),true);
-  g.run(`s.library.items=Object.fromEntries([...WEAPONS,...MEDICINES].map(w=>[w.id,true]));$('#librarybody').scrollTop=99;$('#libraryitemtab-${kind}').onclick();var es=$('#librarybody').children.filter(e=>e.className==='library-entry');`);
-  assert.equal(g.run("$('#librarybody').scrollTop"),0);
-  assert.equal(g.run("$('#library-item-tabs').hidden"),false);
-  assert.equal(g.run(`$('#libraryitemtab-${kind}').attributes['aria-selected']`),'true');
-  assert.equal(g.run(`$('#libraryitemtab-${kind}').tabIndex`),0);
-  assert.equal(g.run(`['weapon','head','body','feet','medicine'].every(k=>$('#libraryitemtab-'+k).attributes['aria-selected']===String(k==='${kind}')&&$('#libraryitemtab-'+k).tabIndex===(k==='${kind}'?0:-1))`),true);
-  if(kind==='weapon')assert.equal(g.run("es.every(e=>{const w=weapon(e.attributes['data-library-entry'].slice(5));return e.children[0].children[0].textContent===(w.range==='ranged'?'遠距離':'近距離')})"),true);
+  g.run(`s.library.items={};var es=libraryCatalog().items.filter(e=>e.kind==='${kind}');`);
+  assert.equal(g.run("es.every(e=>e.name==='？？？'&&!e.tags.length&&e.key===null)"),true);
+  g.run(`s.library.items=Object.fromEntries([...WEAPONS,...MEDICINES].map(w=>[w.id,true]));es=libraryCatalog().items.filter(e=>e.kind==='${kind}');`);
+  if(kind==='weapon')assert.equal(g.run("es.every(e=>{const w=weapon(e.key.slice(5));return e.tags[0].label===(w.range==='ranged'?'遠距離':'近距離')})"),true);
   assert.equal(g.run("es.length"),g.run(`[...WEAPONS,...MEDICINES].filter(w=>(w.kind==='medicine'?'medicine':w.part||'weapon')==='${kind}').length`));
-  assert.equal(g.run(`es.every(e=>e.children[0].children.length===${kind==='weapon'?1:0})`),true);
+  assert.equal(g.run(`es.every(e=>e.tags.length===${kind==='weapon'?1:0})`),true);
  }
- g.run("renderLibrary('monsters')");assert.equal(g.run("$('#library-item-tabs').hidden"),true);
+ assert.equal(g.run("JSON.stringify([...new Set(libraryCatalog().items.map(e=>e.groupLabel))])"),'["武器","頭","胴体","足","薬"]');
 }
-console.log('PASS library: level headings/order, five item tabs, discovery concealment, range tags and aria state');
+console.log('PASS library: level groups/order, five item kinds in order, discovery concealment and range tags');
 
-// 080 change 4: each monster appears exactly once, on its primary floor.
+// 080 change 4: each monster appears exactly once, grouped on its primary floor; reading does not change records.
 {
  const g=game();
  assert.equal(g.run('JSON.stringify(libraryMonsterFloors())'),'[1,2,3,4,5,6,7,8,9,10]');
- g.run('var before=JSON.stringify(s.library);var all=[]');
- for(let floor=1;floor<=10;floor++){
-  g.run(`$('#librarybody').scrollTop=99;$('#librarymonstertab-${floor}').onclick();all.push(...$('#librarybody').children.map(e=>e.attributes['data-library-entry']));`);
-  assert.equal(g.run("$('#librarybody').scrollTop"),0);
-  assert.equal(g.run("$('#library-monster-tabs').hidden"),false);
-  assert.equal(g.run(`libraryMonsterFloors().every(f=>$('#librarymonstertab-'+f).attributes['aria-selected']===String(f===${floor})&&$('#librarymonstertab-'+f).tabIndex===(f===${floor}?0:-1))`),true);
-  assert.equal(g.run("JSON.stringify($('#librarybody').children.map(e=>e.attributes['data-library-entry']))"),g.run(`JSON.stringify(ENEMIES.filter(d=>d.floors[0]===${floor}).map(d=>'monster-'+d.id))`));
- }
+ g.run('var before=JSON.stringify(s.library);var all=libraryCatalog().monsters.map(e=>e.key)');
  assert.equal(g.run('all.length===ENEMIES.length&&new Set(all).size===ENEMIES.length'),true);
+ for(let floor=1;floor<=10;floor++)assert.equal(g.run(`JSON.stringify(libraryCatalog().monsters.filter(e=>e.group===${floor}).map(e=>e.key))`),g.run(`JSON.stringify(ENEMIES.filter(d=>d.floors[0]===${floor}).map(d=>'monster-'+d.id))`));
  assert.equal(g.run('JSON.stringify(s.library)'),g.run('before'));
- for(const tab of ['items','spells']){g.run(`renderLibrary('${tab}',2)`);assert.equal(g.run("$('#library-monster-tabs').hidden"),true);}
- g.run('renderLibrary()');assert.equal(g.run("$('#librarymonstertab-1').tabIndex"),0);
 }
-console.log('PASS library: primary-floor tabs, complete unique catalog, ARIA, scroll, defaults and unchanged records');
+console.log('PASS library: complete unique catalog grouped by primary floor, records unchanged by reading');
 
-// 085: medicine entries remain, without a separate collection-count paragraph.
+// 085: medicine entries remain in the catalog whether or not they were acquired.
 {
  const g=game();
  for(const acquired of [false,true]){
-  g.run(`s.library.items=${acquired?"Object.fromEntries(MEDICINES.map(w=>[w.id,true]))":"{}"};renderLibrary('items',1,'medicine')`);
-  assert.equal(g.run("$('#librarybody').children.length"),g.run('MEDICINES.length'));
-  assert.equal(g.run("$('#librarybody').children.every(e=>e.className==='library-entry')"),true);
-  assert.equal(g.run("$('#librarybody').children.every(e=>e.children[0].textContent==='？？？')"),!acquired);
+  g.run(`s.library.items=${acquired?"Object.fromEntries(MEDICINES.map(w=>[w.id,true]))":"{}"};var meds=libraryCatalog().items.filter(e=>e.kind==='medicine')`);
+  assert.equal(g.run('meds.length'),g.run('MEDICINES.length'));
+  assert.equal(g.run("meds.every(e=>e.name==='？？？')"),!acquired);
  }
 }
-console.log('PASS library: medicine tab omits count for empty and complete collections');
+console.log('PASS library: medicine entries for empty and complete collections');

@@ -5,6 +5,7 @@ import os
 import sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from library_page import open_library, show, back_to_town
 
 URL = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:8000/'
 ITEMS = {
@@ -29,11 +30,10 @@ with sync_playwright() as p:
         page.evaluate("ids=>{for(const id of ids)recordLibraryItem(id);save()}",
                       [item for group in ITEMS.values() for item in group])
         page.reload()
-        page.locator('#libraryopen').click()
-        page.locator('#librarytab-items').click()
+        open_library(page)
         seen = set()
         for kind, items in ITEMS.items():
-            page.locator('#libraryitemtab-' + kind).click()
+            show(page, 'items', kind=kind)
             for item, name in items.items():
                 entry = page.locator('[data-library-entry="item-' + item + '"]')
                 assert entry.count() == 1, item

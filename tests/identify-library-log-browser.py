@@ -5,6 +5,7 @@ import os
 import sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from library_page import open_library, show, back_to_town
 
 url = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:8000/'
 chrome_path = os.environ.get('CHROME_PATH') or next((p for p in (
@@ -49,10 +50,11 @@ with sync_playwright() as p:
         page.screenshot(path=str(output / f'combat-{width}.png'))
         page.evaluate('s.enemy=null;enterTown();save()')
         page.wait_for_function('!logBusy()')
-        page.locator('#libraryopen').click()
+        open_library(page)
         for key in ('slime', 'wolf'):
             entry = page.locator(f'#librarybody [data-library-entry="monster-{key}"]')
-            assert entry.locator('h4').inner_text() == page.evaluate(f"enemyDefinition('{key}').name")
+            assert entry.locator('h4').inner_text() == page.evaluate(f"ENEMIES.find(d=>d.id==='{key}').name")
+            assert entry.locator('.library-sprite img').get_attribute('src') == f'assets/monsters/{key}.png'
         assert page.locator('#libraryprogress').inner_text().startswith('モンスター 2/114 ')
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), 'horizontal scroll'
         page.screenshot(path=str(output / f'library-{width}.png'))

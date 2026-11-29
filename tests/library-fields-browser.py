@@ -1,10 +1,11 @@
-"""060: identified library monster fields, order, nF floors, ailment/other tags and CSV values.
+"""060: identified library-page monster fields, order, nF floors, ailment/other tags and CSV values.
 Run: /tmp/pyv/bin/python tests/library-fields-browser.py [http://127.0.0.1:8000/]
 """
 import os
 import sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from library_page import open_library, show, primary_floor
 
 url = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8000/'
 chrome_path = os.environ.get('CHROME_PATH') or next((p for p in (
@@ -38,17 +39,17 @@ with sync_playwright() as p:
           s.library.monsters={rat:{count:3,firstFloor:1},evileye:{count:1,firstFloor:8},daidaraboti:{count:2,firstFloor:10},
             slime:{count:1,firstFloor:1},poisonslime:{count:1,firstFloor:2}};delete s.library.monsterIdentifyVersion;save();''')
         page.reload()
-        page.locator('#libraryopen').click()
-        assert page.locator('#librarybody h3').count() == 0
-        assert page.locator('#library-monster-tabs button').all_inner_texts() == [str(f) for f in range(1,11)]
+        open_library(page)
+        assert all(h.endswith('F') for h in page.locator('#librarybody h3').all_inner_texts())
+        assert page.locator('#libraryfilter-floor option').all_inner_texts() == ['すべて'] + [f'{f}F' for f in range(1, 11)]
         assert '地下' not in page.locator('#librarybody').inner_text()
         assert '初撃破階' not in page.locator('#librarybody').inner_text()
         for key, (race, floor, hp, dmg, xp) in CSV.items():
-            page.locator('#librarymonstertab-'+str(page.evaluate('(id)=>enemyDefinition(id).floors[0]', key))).click()
+            show(page, 'monsters', floor=primary_floor(page, key))
             e = page.locator(f'[data-library-entry="monster-{key}"]')
             e.scroll_into_view_if_needed()
-            assert e.locator('h4').inner_text().startswith(page.evaluate(f"enemyDefinition('{key}').name"))
-            assert e.locator('.library-subtext').inner_text() == page.evaluate(f"enemyDefinition('{key}').unknown")
+            assert e.locator('h4').inner_text().startswith(page.evaluate(f"ENEMIES.find(d=>d.id==='{key}').name"))
+            assert e.locator('.library-subtext').inner_text() == page.evaluate(f"ENEMIES.find(d=>d.id==='{key}').unknown")
             order = ORDER[:-2] + ['呪文Lv（魔／僧）', '詠唱率'] + ORDER[-2:] if key == 'evileye' else ORDER
             assert e.locator('dt').all_inner_texts() == order, e.locator('dt').all_inner_texts()
             fields = dict(zip(order, e.locator('dd').all_inner_texts()))
@@ -58,7 +59,7 @@ with sync_playwright() as p:
             assert box['x'] >= 0 and box['x'] + box['width'] <= width
             page.screenshot(path=str(output / f'{key}-{width}.png'))
         def select(key):
-            page.locator('#librarymonstertab-'+str(page.evaluate('(id)=>enemyDefinition(id).floors[0]', key))).click()
+            show(page, 'monsters', floor=primary_floor(page, key))
         def tags(key):
             select(key)
             return page.locator(f'[data-library-entry="monster-{key}"] dd .ailment-tag')

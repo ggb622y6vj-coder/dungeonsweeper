@@ -5,6 +5,7 @@ import os
 import sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from library_page import open_library, show, back_to_town
 
 url = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8000/'
 chrome_path = os.environ.get('CHROME_PATH') or next((p for p in (
@@ -50,14 +51,16 @@ with sync_playwright() as p:
         page.reload()
         assert page.evaluate('s.library.monsters.slime.identified===true&&!s.library.monsters.slime.count')
         assert page.evaluate('!s.library.monsters.wolf.identified&&s.library.monsters.wolf.seen')
-        page.locator('#libraryopen').click()
+        open_library(page)
         # identified slime (0 kills) counts; seen wolf and killed-but-unidentified rat do not.
         assert page.locator('#libraryprogress').inner_text().startswith('モンスター 1/114 ')
         slime = entry(page, 'slime')
         slime.scroll_into_view_if_needed()
         assert slime.locator('h4').inner_text() == 'スライム'
         sub = slime.locator('.library-subtext')
-        assert sub.inner_text() == page.evaluate("enemyDefinition('slime').unknown")
+        assert sub.inner_text() == page.evaluate("ENEMIES.find(d=>d.id==='slime').unknown")
+        # Identified: its own sprite. Seen only: the race sprite. Never seen: no picture.
+        assert slime.locator('.library-sprite img').get_attribute('src') == 'assets/monsters/slime.png'
         assert '不確定名' not in slime.inner_text() and '確定名' not in slime.inner_text()
         assert sub.bounding_box()['y'] >= slime.locator('h4').bounding_box()['y'] + slime.locator('h4').bounding_box()['height'] - 1
         assert float(sub.evaluate('e=>parseFloat(getComputedStyle(e).fontSize)')) < float(slime.locator('h4').evaluate('e=>parseFloat(getComputedStyle(e).fontSize)'))
@@ -65,10 +68,14 @@ with sync_playwright() as p:
         page.screenshot(path=str(output / f'identified-{width}.png'))
         for key, kills in (('wolf', '0体'), ('rat', '3体')):
             e = entry(page, key)
-            assert e.locator('h4').inner_text() == page.evaluate(f"enemyDefinition('{key}').unknown")
+            d = page.evaluate(f"(({{race,unknown}})=>({{race,unknown}}))(ENEMIES.find(d=>d.id==='{key}'))")
+            assert e.locator('h4').inner_text() == d['unknown']
             assert e.locator('.library-subtext').count() == 0
-            assert e.locator('dt').all_inner_texts() == ['撃破数'] and e.locator('dd').inner_text() == kills
+            assert e.locator('dt').all_inner_texts() == ['種族', '撃破数'] and e.locator('dd').all_inner_texts() == [d['race'], kills]
+            src = e.locator('.library-sprite img').get_attribute('src')
+            assert src.startswith('assets/monsters/unknown/') and key not in src, src
         assert entry(page, 'goblin').locator('h4').inner_text() == '？？？'
+        assert entry(page, 'goblin').locator('img').count() == 0 and entry(page, 'goblin').locator('dt').count() == 0
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), 'horizontal scroll'
         slime.click()
         assert page.locator('#librarydetaildialog').count() == 0

@@ -204,3 +204,31 @@ function dispelUndead(i){
  if(!targets.length){log('効果はなかった。');return}
  for(const e of targets){let chance=dispelChance(s.members[i].level,monsterLevel(e));if(Math.random()<chance){let name=enemyDisplay(e);e.hp=0;e.rewarded=true;e.escaped=true;log(`${name}は消え去った。`)}else log(`${enemyDisplay(e)}には効かなかった。`)}
 }
+
+// Sprites shared by combat and the library page: a unique sprite once identified, otherwise the race sprite.
+const RACE_SPRITES=new Map([
+ ['不定形','futeikei.png'],['不死','fushi.png'],['獣','kemono.png'],['人型','hitogata.png'],
+ ['虫','mushi.png'],['構造体','kouzoutai.png'],['悪魔','akuma.png'],['魔獣','majuu.png'],
+ ['竜','ryuu.png'],['植物','shokubutu.png']
+]);
+const MONSTER_SPRITES=new Set([
+ 'slime','gas','skeleton','wolf','goblin','bat','rat','spider','scout','apprentice','guardian',
+ 'poisonslime','ghostknight','firefly','orc','bigspider','mage','bandit','ghoul','stone','general',
+ 'acidslime','archer','blackwolf','shaman','venomspider','thief','dragon','rabbit','iron','terror',
+ 'watcher','ogre','zombie','harpy','viper','armorant','darkpriest','sorcerer','gargoyle','minogate',
+ 'wight','troll','werewolf','scorpion','ninja','highmage','salamander','blob','necromancer',
+ 'wraith','stonegiant','chimera','darkknight','fungus','darkelf','vampbat','vampire','gasdragon',
+ 'minotaur','fleshgolem','ninjachief','deathmage','hellhound','crawler','ettin','lesserdemon',
+ 'bluedragon','deathknight','witch','hydra','assassin','evileye','demongeneral','greaterdemon',
+ 'frostgiant','vampirelord','reddragon','masterninja','lich','fiendhound','ancientdragon',
+ 'royalguard','fallenangel','reaper','chaosdragon','chaosspawn','archmage','succubus','daidaraboti',
+ 'kashadokuro','labyrinthlord','takenoko','kinoko','sirakaba','insectivore','dendenko',
+ 'dynamotuboro','akumaikire','poisongiant','ameba','rafflesia','virusbat','cathuman','cathuman2',
+ 'cathuman3','poltergeist','namakubi','ganyu','namakubi2','warbear','kitousha','kitousha2',
+ 'kitousha3'
+]);
+function monsterSpritePath(id,identified){
+ if(identified&&MONSTER_SPRITES.has(id))return `assets/monsters/${id}.png`;
+ const file=RACE_SPRITES.get((ENEMIES.find(e=>e.id===id)||ENEMIES[0]).race);
+ return file?`assets/monsters/unknown/${file}`:'';
+}

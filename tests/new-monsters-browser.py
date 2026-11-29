@@ -5,6 +5,7 @@ import os
 import sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from library_page import open_library, show, back_to_town
 
 url = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8000/'
 chrome_path = os.environ.get('CHROME_PATH') or next((p for p in (
@@ -28,10 +29,10 @@ with sync_playwright() as p:
         page.evaluate('''s.library.monsters={gas:{count:1,seen:true,identified:true},kashadokuro:{count:0,seen:true,identified:true}};
           s.library.monsterIdentifyVersion=1;save();''')
         page.reload()
-        page.locator('#libraryopen').click()
+        open_library(page)
         assert page.locator('#libraryprogress').inner_text().startswith('モンスター 2/114'), page.locator('#libraryprogress').inner_text()
         for key, name, floor in (('gas', '魔物いきれ', '2F・3F'), ('kashadokuro', '火車髑髏', '9F・10F')):
-            page.locator('#librarymonstertab-'+str(page.evaluate('(id)=>enemyDefinition(id).floors[0]', key))).click()
+            show(page, 'monsters', floor=page.evaluate('(id)=>ENEMIES.find(d=>d.id===id).floors[0]', key))
             e = page.locator(f'[data-library-entry="monster-{key}"]')
             e.scroll_into_view_if_needed()
             assert e.locator('h4').inner_text().startswith(name)

@@ -237,7 +237,7 @@
   if(!allTabs.length)return false;
   const shortcut=key.toLowerCase()==='q'?-1:key.toLowerCase()==='e'?1:0;
   const selectedGroup=selected?.getAttribute?.('role')==='tab'?selected.parentElement:null;
-  // Nested tablists (library spell jobs) navigate within themselves, while
+  // Nested tablists navigate within themselves, while
   // Q/E remains the shortcut for the dialog's primary tablist.
   const group=shortcut?allTabs[0].parentElement:selectedGroup||allTabs[0].parentElement;
   const tabs=allTabs.filter(el=>el.parentElement===group);
@@ -251,8 +251,6 @@
    const target=key==='Home'?tabs[0]:key==='End'?tabs.at(-1):tabs[(tabs.indexOf(current)+step+tabs.length)%tabs.length];
    activate(target);sync();focus(target);return true;
   }
-  if(onTab&&way==='down'&&panel?.id==='librarybody'){focus(panel);return true;}
-  if(selected===panel&&panel?.id==='librarybody'&&way==='up'){focus(active);return true;}
   if(onTab&&way==='down'&&entries.length){focus(entries[0]);return true;}
   if(index>=0&&(way==='up'||way==='down')){
    focus(way==='up'?(index===0?active:entries[index-1]):entries[Math.min(index+1,entries.length-1)]);return true;
@@ -289,10 +287,6 @@
   // Focus set by Tab, mouse, or existing UI is authoritative, except for the
   // logical disabled cursor whose DOM focus intentionally lives on the layer.
   if(layer.items.includes(doc.activeElement))focus(doc.activeElement,false);
-  if(selected?.id==='librarybody'&&(way==='down'||way==='up')){
-   const body=selected,delta=way==='down'?120:-120;
-   if(delta>0||body.scrollTop>0){consume(e);body.scrollTop+=delta;return;}
-  }
   if(e.key==='Escape'){
    consume(e);
    if(e.repeat)return;
@@ -322,7 +316,7 @@
   const tabs=layer.items.filter(el=>el.getAttribute('role')==='tab');
   const target=tabEdge?(e.key==='Home'?tabs[0]:tabs[tabs.length-1]):navigate(way);
   focus(target);
-  // Preserve the library's existing automatic horizontal tab activation.
+  // Horizontal movement between tabs activates the tab, as it always has.
   if(target?.getAttribute('role')==='tab'&&(tabEdge||((way==='left'||way==='right')&&e.target.getAttribute?.('role')==='tab')))activate(target);
   sync();
  }
@@ -338,4 +332,6 @@
   attributeFilter:['open','hidden','disabled','aria-disabled','style','class','data-key-context']});
  api.sync=sync;api.current=()=>selected;api.layer=()=>layer?.kind;
  sync();
+ // Back from the library page (index.html#library): resume on its button.
+ if(location.hash==='#library'){history.replaceState(null,'',location.pathname+location.search);const button=$('#libraryopen');if(layer.items.includes(button))button.focus();}
 })(globalThis);

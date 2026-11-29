@@ -98,20 +98,24 @@ with sync_playwright() as p:
             page.keyboard.press(modifier + '+ArrowDown')
             assert page.locator('.kfocus').get_attribute('id') == before
 
-        # Tabs preserve their previous automatic horizontal activation behavior.
+        # The library page keeps horizontal tab activation; Esc returns to town on its button.
         tab_to(page, '#libraryopen')
         page.keyboard.press('Space')
-        assert page.locator('#librarydialog').is_visible()
-        ring(page, '#librarytab-monsters')
+        page.wait_for_url('**/library.html*')
+        assert focused(page, '#librarytab-monsters')
         for key, expected in [('d', 'items'), ('a', 'monsters'),
                               ('ArrowRight', 'items'), ('ArrowLeft', 'monsters')]:
             page.keyboard.press(key)
-            ring(page, '#librarytab-' + expected)
+            assert focused(page, '#librarytab-' + expected)
             assert page.locator('#librarytab-' + expected).get_attribute('aria-selected') == 'true'
         page.keyboard.press('Enter')
         page.keyboard.press('Escape')
-        assert not page.locator('#librarydialog').is_visible()
-        assert focused(page, '#libraryopen')
+        page.wait_for_url('**/index.html*')
+        page.wait_for_function("document.activeElement?.id==='libraryopen'")
+        assert page.url.endswith('/index.html'), page.url
+        page.keyboard.press('s')
+        assert page.locator('.kfocus').get_attribute('id') != 'libraryopen'
+        page.keyboard.press('w')
         ring(page, '#libraryopen')
 
         # Text/space and shortcut letters must reach the native input unchanged.

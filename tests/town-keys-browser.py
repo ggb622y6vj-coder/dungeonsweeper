@@ -161,7 +161,8 @@ with sync_playwright() as p:
         # Startup fixture reuses 032/033 statuses. Town load creates the carry
         # report through the production migration; .0 makes revival succeed.
         context = browser.new_context(viewport=dict(width=width, height=900), has_touch=width == 390)
-        context.add_init_script('localStorage.setItem("ash-v1", '+json.dumps(json.dumps(save))+'); Math.random=()=>0;')
+        # Seed once per tab: init scripts also run when the library page and its way back load.
+        context.add_init_script('if(!sessionStorage.getItem("seeded")){localStorage.setItem("ash-v1", '+json.dumps(json.dumps(save))+');sessionStorage.setItem("seeded","1")} Math.random=()=>0;')
         page = context.new_page(); page.on('pageerror', lambda e: errors.append(str(e)))
         page.goto(URL); page.wait_for_function('!!globalThis.KeyNav')
         assert page.locator('#templecarrydialog').is_visible()
@@ -246,24 +247,23 @@ with sync_playwright() as p:
             assert page.locator('#shopdialog').evaluate('(e)=>e.scrollTop>0')
         escape(page, '#shopdialog', '#town')
 
-        # All three tabs, wrap-around, shortcut from list/close button, stable
-        # Tab navigation and noninteractive catalog scrolling.
+        # The library page: A/D and Q/E cycle the tabs, every entry is listed,
+        # entries are not focusable, / reaches the search box and Esc backs out step by step.
         choose(page, '#libraryopen')
+        page.wait_for_url('**/library.html*')
         tabs = ['monsters', 'items', 'spells']
         for key, expected in [('d','items'),('d','spells'),('d','monsters'),
                               ('a','spells'),('a','items'),('a','monsters'),
                               ('e','items'),('e','spells'),('e','monsters'),
                               ('q','spells'),('q','items'),('q','monsters')]:
-            page.keyboard.press(key); ring(page, '#librarytab-'+expected)
+            page.keyboard.press(key)
+            assert focused(page, '#librarytab-'+expected), key
             assert page.locator('#librarytab-'+expected).get_attribute('aria-selected') == 'true'
-        spell_total = page.evaluate('MAGIC.filter(x=>x.job===1).length')
-        for index, (tab, total) in enumerate(zip(tabs, (page.evaluate('ENEMIES.filter(d=>d.floors[0]===1).length'),page.evaluate('WEAPONS.filter(w=>!w.part).length'),spell_total))):
+        totals = page.evaluate('[ENEMIES.length, WEAPONS.length+MEDICINES.length, MAGIC.length]')
+        for index, (tab, total) in enumerate(zip(tabs, totals)):
             assert page.locator('#librarytab-'+tab).get_attribute('aria-selected') == 'true'
-            page.keyboard.press('s'); ring(page, '#librarybody')
             assert page.locator('#librarybody .library-entry').count() == total
-            for _ in range(total):
-                page.keyboard.press('s')
-            assert page.locator('#librarybody').evaluate('(e)=>e.scrollTop>0 || e.scrollHeight<=e.clientHeight')
+            assert page.locator('#librarybody [tabindex], #librarybody button, #librarybody a').count() == 0
             last = '#librarybody .library-entry:last-child'
             title = page.locator(last+' h4').inner_text()
             before = page.locator(last).inner_text()
@@ -279,12 +279,24 @@ with sync_playwright() as p:
             layout(page)
             if index < 2:
                 page.keyboard.press('e')
-                ring(page, '#librarytab-'+tabs[index+1])
-        tab_to(page, '#libraryclose'); page.keyboard.press('e'); ring(page, '#librarytab-monsters')
+                assert focused(page, '#librarytab-'+tabs[index+1])
+        page.keyboard.press('e')
+        assert focused(page, '#librarytab-monsters')
         for modifier in ('Control', 'Alt', 'Meta'):
             page.keyboard.press(modifier+'+e')
             assert page.locator('#librarytab-monsters').get_attribute('aria-selected') == 'true'
-        escape(page, '#librarydialog', '#town')
+        page.keyboard.press('/')
+        assert focused(page, '#librarysearch')
+        page.keyboard.type('qe')
+        assert page.locator('#librarysearch').input_value() == 'qe', 'letters reach the search box'
+        assert page.locator('#librarytab-monsters').get_attribute('aria-selected') == 'true'
+        page.keyboard.press('Escape')
+        assert focused(page, '#librarytab-monsters') and page.url.endswith('library.html#tab=monsters&q=qe')
+        page.keyboard.press('Escape')
+        page.wait_for_url('**/index.html*')
+        page.wait_for_selector('#town')
+        page.wait_for_function("document.activeElement?.id==='libraryopen'")
+        assert page.locator('#town').is_visible()
         layout(page)
         assert not errors, errors
         context.close()

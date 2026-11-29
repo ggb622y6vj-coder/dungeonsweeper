@@ -5,6 +5,7 @@ Run: /tmp/pyv/bin/python tests/notion-sync-browser.py [http://127.0.0.1:8000/]
 import json, os, sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from library_page import open_library, show, back_to_town
 
 root = Path(__file__).resolve().parent.parent
 spells = json.loads((root / 'data/notion-spells.json').read_text())
@@ -35,17 +36,17 @@ with sync_playwright() as p:
         # Library: all identified names match the Notion rows.
         page.evaluate('''s.library.monsters=Object.fromEntries(ENEMIES.map(e=>[e.id,{count:1,firstFloor:e.floor,identified:true}]));
           delete s.library.monsterIdentifyVersion;save();render();''')
-        page.locator('#libraryopen').click()
+        open_library(page)
         assert page.locator('#libraryprogress').inner_text().startswith('モンスター 114/114'), page.locator('#libraryprogress').inner_text()
         for r in monsters:
-            floor = page.evaluate('(id)=>enemyDefinition(id).floors[0]', r['userDefined:ID'])
-            page.locator(f'#librarymonstertab-{floor}').click()
+            floor = page.evaluate('(id)=>ENEMIES.find(d=>d.id===id).floors[0]', r['userDefined:ID'])
+            show(page, 'monsters', floor=floor)
             h4 = page.locator(f'[data-library-entry="monster-{r["userDefined:ID"]}"] h4').inner_text()
             assert h4.startswith(r['名前']), (r['userDefined:ID'], h4, r['名前'])
-        page.locator('#librarymonstertab-'+str(page.evaluate("enemyDefinition('takenoko').floors[0]"))).click()
+        show(page, 'monsters', floor=page.evaluate("ENEMIES.find(d=>d.id==='takenoko').floors[0]"))
         page.locator('[data-library-entry="monster-takenoko"]').scroll_into_view_if_needed()
         page.screenshot(path=str(output / f'library-{width}.png'))
-        page.reload()
+        back_to_town(page)
         page.locator('#entrance').click()
         page.wait_for_function('!logBusy()')
         # Battle spell menu for a mage and a priest knowing every battle spell of their school.

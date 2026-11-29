@@ -10,7 +10,7 @@ Codex CLI の imagegen で生成し、指示書144と同じ形式へ変換した
 
 ## 実行時の配置（指示書150で実施済み）
 
-現行の読み込みは `dist/game.js` の `enemySpritePath` です。
+現行の読み込みは `dist/monsters.js` の `monsterSpritePath` です（戦闘の `enemySpritePath` と図書館ページが共用）。
 
 1. 個体が identified で、かつ ID が `MONSTER_SPRITES` にあるとき → `dist/assets/monsters/<id>.png`
 2. それ以外 → 種族画像 `dist/assets/monsters/unknown/<種族ファイル>`

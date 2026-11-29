@@ -387,33 +387,8 @@ function showLevelReport(){if(!s.levelReport?.length)return;$('#levelreport').te
 function showTempleCarryReport(){if(!s.templeReport?.length){showLevelReport();return}const lines=[],normal=s.templeReport.filter(r=>r.status==='dead'||r.status==='ash'),lost=s.templeReport.filter(r=>r.status==='lost'),stone=s.templeReport.filter(r=>r.status==='stone');if(normal.length)lines.push(`${normal.map(r=>`${r.name}（${r.status==='dead'?'死亡':'灰'}）`).join('、')}を寺院に運んだ。寺院で蘇生できます。`);if(stone.length)lines.push(`${stone.map(r=>`${r.name}（石化）`).join('、')}を寺院に運んだ。寺院で石化を解除できます。`);for(const r of lost)lines.push(`${r.name}（ロスト）はパーティーから外れた。ロストは蘇生できません。`);$('#templecarrylist').textContent=lines.join('\n');$('#templecarrydialog').showModal()}
 function canWeaponAttack(i){return !(s.ailments[i].fear>0)&&(i<3||equippedWeapon(i)?.range==='ranged')}
 function itemDescription(w){if(w.unknown)return '';return diceLabel(w)+(w.dice?' · '+(w.range==='ranged'?'遠距離':'近距離'):'')+(w.desc?' · '+w.desc:'')}
-const RACE_SPRITES=new Map([
- ['不定形','futeikei.png'],['不死','fushi.png'],['獣','kemono.png'],['人型','hitogata.png'],
- ['虫','mushi.png'],['構造体','kouzoutai.png'],['悪魔','akuma.png'],['魔獣','majuu.png'],
- ['竜','ryuu.png'],['植物','shokubutu.png']
-]);
-const MONSTER_SPRITES=new Set([
- 'slime','gas','skeleton','wolf','goblin','bat','rat','spider','scout','apprentice','guardian',
- 'poisonslime','ghostknight','firefly','orc','bigspider','mage','bandit','ghoul','stone','general',
- 'acidslime','archer','blackwolf','shaman','venomspider','thief','dragon','rabbit','iron','terror',
- 'watcher','ogre','zombie','harpy','viper','armorant','darkpriest','sorcerer','gargoyle','minogate',
- 'wight','troll','werewolf','scorpion','ninja','highmage','salamander','blob','necromancer',
- 'wraith','stonegiant','chimera','darkknight','fungus','darkelf','vampbat','vampire','gasdragon',
- 'minotaur','fleshgolem','ninjachief','deathmage','hellhound','crawler','ettin','lesserdemon',
- 'bluedragon','deathknight','witch','hydra','assassin','evileye','demongeneral','greaterdemon',
- 'frostgiant','vampirelord','reddragon','masterninja','lich','fiendhound','ancientdragon',
- 'royalguard','fallenangel','reaper','chaosdragon','chaosspawn','archmage','succubus','daidaraboti',
- 'kashadokuro','labyrinthlord','takenoko','kinoko','sirakaba','insectivore','dendenko',
- 'dynamotuboro','akumaikire','poisongiant','ameba','rafflesia','virusbat','cathuman','cathuman2',
- 'cathuman3','poltergeist','namakubi','ganyu','namakubi2','warbear','kitousha','kitousha2',
- 'kitousha3'
-]);
 const failedEnemySprites=new Set();
-function enemySpritePath(unit){
- if(unit.identified&&MONSTER_SPRITES.has(unit.id))return `assets/monsters/${unit.id}.png`;
- const file=RACE_SPRITES.get(enemyDefinition(unit.id).race);
- return file?`assets/monsters/unknown/${file}`:'';
-}
+function enemySpritePath(unit){return monsterSpritePath(unit.id,!!unit.identified)}
 function drawEnemies(groups){
  let sprites='',frames='';
  const firstX=groups.length===1?320:240;

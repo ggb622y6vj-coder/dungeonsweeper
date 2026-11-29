@@ -6,6 +6,7 @@ import os
 import sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from library_page import open_library, show, back_to_town
 
 url = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8000/'
 chrome_path = os.environ.get('CHROME_PATH') or next((p for p in (
@@ -52,9 +53,9 @@ with sync_playwright() as p:
         for(const [id,floor] of [['wraith',6],['hellhound',7],['fiendhound',9],['reaper',10]])
           s.library.monsters[id]={identified:true,count:1,firstFloor:floor};
         render();''')
-        page.locator('#libraryopen').click()
+        open_library(page)
         for name, chance, floor in (('霧の幽霊', 15, 6), ('地獄の犬', 15, 7), ('魔界の猟犬', 15, 9), ('死神', 20, 10)):
-            page.locator(f'#librarymonstertab-{floor}').click()
+            show(page, 'monsters', floor=floor)
             entry = page.locator('#librarybody .library-entry').filter(
                 has=page.get_by_role('heading', name=name, exact=True))
             entry.scroll_into_view_if_needed()
@@ -63,7 +64,7 @@ with sync_playwright() as p:
             assert entry.locator('.ailment-fear').inner_text() == '恐怖' and entry.locator('.library-chance').count() == 0 and '%' not in special.inner_text(), chance
             no_overflow(page)
         page.screenshot(path=str(output / f'fear-library-{width}.png'))
-        page.locator('#libraryclose').click()
+        back_to_town(page)
         page.locator('#entrance').click()
         page.wait_for_function('!logBusy()')
         page.evaluate('''s.pendingStairs=false;s.pendingBoss=null;

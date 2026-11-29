@@ -4,6 +4,7 @@ Screenshots default to /tmp (do not overwrite committed docs/devlog/reports/075-
 import os, sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from library_page import open_library, show, back_to_town
 out=Path(os.environ.get('THIEF_DISARM_SCREENSHOT_DIR','/tmp/thief-disarm-browser'))
 out.mkdir(parents=True,exist_ok=True)
 chrome_path=os.environ.get('CHROME_PATH') or next((p for p in (
@@ -37,12 +38,12 @@ with sync_playwright() as p:
         assert page.locator('[data-stat-disarm="1"]').is_disabled()
         page.locator('#statsclose').click()
         page.evaluate("""()=>{enterTown();s.library.spells=Object.fromEntries(MAGIC.map(x=>[x.id,true]));render()}""")
-        page.locator('#libraryopen').click()
-        page.locator('#librarytab-spells').click()
+        open_library(page)
+        show(page, 'spells')
         page.locator('#librarybody .library-entry').first.click()
         assert page.locator('#librarydetaildialog').count() == 0
         assert page.locator('#librarybody .library-entry').first.locator('dt').all_text_contents()==['消費MP','使用場所','効果']
-        page.locator('#librarydialog').screenshot(path=str(out/f'spell-{width}.png'))
+        page.screenshot(path=str(out/f'spell-{width}.png'))
         assert not errors,errors
         print(f'PASS 075 Chromium {width}px')
         page.close()

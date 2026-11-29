@@ -4,7 +4,10 @@
 
 | パス | 役割 |
 |---|---|
-| dist/index.html | HTML全画面・CSS・dialog・script読込順 |
+| dist/index.html | ゲーム画面のHTML・CSS・dialog・script読込順 |
+| dist/library.html | 図書館ページ（独立ページ、専用CSS）。ash-v1を読むだけで書き込まない |
+| dist/library-page.js | 図書館ページの描画・検索・絞り込み・URLへの表示状態保存・キー操作 |
+| dist/library.js | 図鑑の記録（ゲーム側）と、ページ・テスト共用のデータ化 `libraryCatalog`・検索 `librarySelect` |
 | dist/game.js | 中央状態s、迷宮生成、移動、戦闘、描画、保存、ログ、商店・宝箱 |
 | dist/combatui.js | 順番コマンド、対象選択、行動確認 |
 | dist/recruits.js | キャラクター生成、登録・編成・抹消、登録簿の保存復元 |
@@ -19,7 +22,7 @@
 | data/monsters.csv | 敵31種類の編集正本 |
 | scripts/compile-monsters.py | CSV検証・JS生成。固定IDは確定名に紐付く |
 | dist/monster-data.js | 生成されたENEMIES。直接編集しない |
-| dist/monsters.js | 敵特殊行動、戦闘終了、解呪 |
+| dist/monsters.js | 敵特殊行動、戦闘終了、解呪、モンスター画像の選択 `monsterSpritePath`（戦闘・図書館共用） |
 | tests/game.cjs | Node vm＋簡易DOM＋タイマーによる回帰テスト |
 
 ビルド不要、classic scriptのグローバル共有。index.htmlのscript順を維持。迷宮はSVG、戦闘中の敵はシーンに重ねるHTMLの img で描く。種族画像は dist/assets/monsters/unknown/、識別済みの敵に使う固有画像は dist/assets/monsters/<ID>.png に同梱し、階層ごとのSVGフィルターで着色する。画像読込エラーは表示側で扱い、同じログ時点の代表個体をSVGの枠と文字で描き直す。フォント・CDN・バックエンドAPIへの依存はなく、distフォルダ単独で配信できる。

@@ -6,6 +6,7 @@ import os
 import sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from library_page import open_library, show, back_to_town
 
 url = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8000/'
 chrome_path = os.environ.get('CHROME_PATH') or next((p for p in (
@@ -80,10 +81,10 @@ with sync_playwright() as p:
         page.goto(url)
         seed(page)
 
-        page.locator('#libraryopen').click()
+        open_library(page)
         for name, levels, chance in (('闇の司祭', '2／2', 50), ('魔女', '0／3', 50)):
             floor = page.evaluate('(name)=>ENEMIES.find(d=>d.name===name).floors[0]', name)
-            page.locator(f'#librarymonstertab-{floor}').click()
+            show(page, 'monsters', floor=floor)
             entry = page.locator('#librarybody .library-entry').filter(
                 has=page.get_by_role('heading', name=name, exact=True))
             entry.scroll_into_view_if_needed()
@@ -92,7 +93,7 @@ with sync_playwright() as p:
             assert fields['呪文Lv（魔／僧）'] == levels and fields['詠唱率'] == f'{chance}%', fields
             no_overflow(page)
             page.screenshot(path=str(output / f'montino-library-{floor}F-{width}.png'))
-        page.locator('#libraryclose').click()
+        back_to_town(page)
 
         page.locator('#entrance').click()
         page.wait_for_function('!logBusy()')

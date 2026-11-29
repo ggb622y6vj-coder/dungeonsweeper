@@ -345,3 +345,20 @@ Amendment（2026-11-16、ChatGPTレビュー必須修正への対応をオーナ
 検証：整理のみの版は、63画面状態×4画面幅（1280／700／420／360px）で全要素の計算済みスタイルが整理前と一致（約24.6万要素、差分は時間依存の点滅アニメーションのみ）。配色適用後は同じ範囲で色以外の差分なし、色の差は許容幅内。コントラスト4.5:1未満の文字なし。Node全58本、敵CSV整合、sim/selftest PASS。既存 `tests/*-browser.py` 全47本を1280/390pxで実行しPASS。
 
 CSS整理（2026-11-17、Fable セッション作業、オーナー承認）：ブランチ `claude/beautiful-ride-lp0z93` の 6e4d763 を main へ fast-forward 統合。dist/index.html のインラインCSSを1行1規則に再整形（554→402規則）、不透明色を :root パレット75トークン（色相×明度ランプ命名）へ集約し、近似色をランプ上のトークンへ統合（ピクセル単位で同一ではない。CSS全体の最大チャンネル差は19＝踏破済みラベル文字色）。未使用セレクタ（旧迷宮描画・旧戦闘UI・旧地図UI等）を削除。カスケード維持のため重複3件（main、.hpvalue、.statcard>button）は意図的に残置し、新規テスト tests/css-structure.cjs が構造（1行1規則、不透明色のパレット経由、未使用トークン検出、重複禁止と例外）を固定。半透明色と階層テーマ --theme-* はリテラル例外。JS・データ・セーブは無変更。Muse 側検証はブランチ時点と統合後の両方で実施：node 215 PASS、ブラウザ47/47、compile-monsters、sim selftest、Notion 同期テスト、MANIFEST 不一致0。新旧の computed styles 比較（同一セーブ、町・ダンジョン×1280/390px）ではレイアウト系プロパティの差分0、差分は色のみ84件。ChatGPT レビューは統合可・必須修正なし。任意改善 C-01（パレット運用方針の本書への明記）〜C-05 は将来候補。Pages デプロイ成功（run 44048183328）。ライブ検証：配信17ファイルすべて SHA-256 が統合後ツリーと一致し、配信 index.html にパレット定義があることを確認。
+
+## 図書館を独立ページへ（151・試作、2026-11-29）
+
+オーナー依頼「図書館をウィンドウではなく新しいページで、検索できるデータベースとして。モンスターは識別済みなら固有、未識別なら種族の画像」の試作。番号151は暫定（spec／report は未作成）。
+
+- `dist/library.html` ＋ `dist/library-page.js` を追加。町の「図書館」は `save()` してから `library.html` へ遷移する（町・操作待ちのみ。従来の開ける条件と同じ）。ページは `ash-v1` を読むだけで書き込まない。戻りは `index.html#library` で、ゲームはセーブから再開し、`keynav.js` が「図書館」ボタンへフォーカスを戻してハッシュを消す。
+- 3タブ＋検索＋絞り込み（モンスター：出現階・種族・記録、アイテム：種類・装備できる職業・記録、呪文：系統・記録）。全件を1ページに見出し付きで並べる。表示状態はURLの `#` に保存。検索はかな・全半角を同一視し、各項目が表示している文字だけを対象にする（未識別の確定名、未遭遇の種族、未入手のアイテムIDでは当たらない）。
+- 画像：識別済み＝固有画像、遭遇・撃破のみ＝種族画像、未遭遇＝「？」。ゲームの `RACE_SPRITES`／`MONSTER_SPRITES` を `dist/monsters.js` へ移し、共用の `monsterSpritePath(id, identified)` を追加（戦闘の `enemySpritePath` はこれを呼ぶだけで挙動不変）。図書館では羊皮紙色に着色し、未識別は暗く表示。
+- 仕様変更（要確認）：遭遇・撃破のみのモンスターに「種族」欄を追加した（種族画像が種族を示すため）。未遭遇は従来どおり何も出さない。収集数の表示に「薬 n/5 · 呪文 n/45」を追加。旧ダイアログの階・呪文系統・アイテム種類の下位タブは絞り込みに置き換えた。
+- `dist/library.js` は記録処理を維持し、表示を `libraryCatalog()`（純粋なデータ化）・`librarySelect()`（検索・絞り込み）・`libraryProgressText()` に置き換えた。`libraryMonsterDetails`／`libraryItemDetails` は既存テストのため形を維持（内部で `libraryMonsterFacts` を使う）。旧 `renderLibrary`、図書館dialog（`index.html`）とそのCSS、`keynav.js` の `#librarybody` 専用分岐を削除。
+- ページのCSSは `library.html` 内に別に持ち、色はゲームの `:root` と同じ値を必要な分だけ写している（色を変えるときは両方を合わせる）。
+
+テスト：Nodeの図鑑テスト（`library.cjs`・`library-identify.cjs`・`floodfill.cjs`・`monster-floors.cjs`）を `libraryCatalog` 検査へ移植し、未発見の隠蔽、検索・絞り込みの非漏洩、種族画像／固有画像の選択を追加。テストハーネスに遷移を記録する `location` スタブを追加。ブラウザは図書館を開く既存18本を新ページへ移植し（共通処理 `tests/library_page.py`）、旧タブUI専用の `library-monster-tabs-browser.py`・`library-spell-tabs-browser.py` を新規 `library-page-browser.py`（画像・検索・絞り込み・URL状態・読取専用・セーブなし／破損時・レイアウト・帰還）に置き換えた。`town-keys-browser.py` の初期セーブ注入はタブごとに1回だけにした（遷移のたびに初期セーブへ戻るのを防ぐ）。
+
+注意：図書館から戻るとゲームはページ再読込になる。通常の町では影響はないが、町でのロード時処理（パーティ内の死亡者等の寺院搬送）が走る条件のセーブでは、戻った時にもその処理が走る。
+
+検証（151）：Node全71本・sim/selftest・敵CSV整合・構文・`git diff --check` PASS。Python版Playwright＋Chromiumで `tests/*-browser.py` 全58本を1280/390pxで実行し全PASS（その後に入れた「キーボードで開いた時だけタブへ初期フォーカス」の変更後、影響する4本を再実行してPASS）。実機のスマートフォン・タッチ操作は未確認。公開・main統合は未実施。

@@ -16,6 +16,8 @@ function game(saved = null, random = Math.random) {
     setTimeout: fn => { const id = ++nextTimer; timers.set(id, fn); return id; },
     clearTimeout: id => timers.delete(id),
     Math: Object.assign(Object.create(Math), { random }),
+    // Records page navigation (the library opens library.html) instead of leaving.
+    location: { assigned: [], assign(url) { this.assigned.push(String(url)); } },
   };
   vm.createContext(ctx);
   for (const file of ['weapons', 'monster-data', 'balance', 'spells', 'items', 'loot', 'flags', 'traps', 'combatui', 'party', 'monsters', 'recruits', 'library', 'game']) {

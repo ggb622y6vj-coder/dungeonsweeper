@@ -1,4 +1,5 @@
 from playwright.sync_api import sync_playwright
+from library_page import open_library, show, back_to_town
 import os,sys
 from pathlib import Path
 
@@ -18,22 +19,21 @@ with sync_playwright() as p:
   page=ctx.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
   page.goto(sys.argv[1] if len(sys.argv)>1 else 'http://127.0.0.1:8000/')
   assert page.locator('#entrance').is_disabled()
-  # Empty library opens without any registered adventurers; both tabs scroll.
-  page.locator('#libraryopen').click()
-  assert page.locator('#libraryprogress').inner_text()=='モンスター 0/114 · アイテム 0/87'
-  monster_total=page.evaluate('ENEMIES.filter(d=>d.floors[0]===1).length')
-  assert page.locator('#librarybody .library-entry').count()==monster_total
-  assert page.locator('#librarybody h4').all_text_contents()==['？？？']*monster_total
-  assert page.locator('#librarybody dl').count()==0
-  for tab,total in [('items',63),('monsters',monster_total)]:
-   page.locator('#librarytab-'+tab).click()
+  # Empty library opens without any registered adventurers; every category lists only ？？？.
+  open_library(page)
+  assert page.locator('#libraryprogress').inner_text()=='モンスター 0/114 · アイテム 0/87 · 薬 0/5 · 呪文 0/45'
+  assert page.locator('#librarybody .library-entry').count()==114
+  assert page.locator('#librarybody h4').all_text_contents()==['？？？']*114
+  assert page.locator('#librarybody dl').count()==0 and page.locator('#librarybody img').count()==0
+  for tab,total in [('items',92),('spells',45),('monsters',114)]:
+   show(page,tab)
    assert page.locator('#librarytab-'+tab).get_attribute('aria-selected')=='true'
    assert page.locator('#librarybody h4').all_text_contents()==['？？？']*total
    page.locator('#librarybody .library-entry').last.scroll_into_view_if_needed()
-   assert page.locator('#librarybody').evaluate('(e)=>e.scrollWidth<=e.clientWidth')
-   assert page.locator('#libraryclose').evaluate('(e)=>{const r=e.getBoundingClientRect();return r.top>=0 && r.bottom<=innerHeight}')
-  page.locator('#libraryclose').click();assert not page.locator('#librarydialog').is_visible()
-  page.locator('#libraryopen').click();page.keyboard.press('Escape');assert not page.locator('#librarydialog').is_visible()
+   assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+   assert page.locator('#libraryback').evaluate('(e)=>{const r=e.getBoundingClientRect();return r.top>=0 && r.bottom<=innerHeight}')
+  back_to_town(page);assert page.locator('#town').is_visible()
+  open_library(page);page.keyboard.press('Escape');page.wait_for_url('**/index.html*');page.wait_for_selector('#town')
   page.locator('#trainingopen').click()
   assert page.locator('#trainingtab-create').get_attribute('aria-selected')=='true'
   assert page.locator('#trainingpanel-edit').evaluate('e=>e.hidden')
@@ -103,31 +103,31 @@ with sync_playwright() as p:
   page.locator('#shopidentifylist button').filter(has_text='謎の防具').click()
   page.locator('#itemchoiceconfirm').click()
   page.reload()
-  page.locator('#libraryopen').click()
+  open_library(page)
   # Counter counts spell-identified species, not kills.
-  assert page.locator('#libraryprogress').inner_text()=='モンスター 0/114 · アイテム 2/87'
+  assert page.locator('#libraryprogress').inner_text().startswith('モンスター 0/114 · アイテム 2/87 · 薬 1/5 · ')
   # 059: a kill without the 識別 spell shows only the unknown name and kill count.
   assert page.locator('#librarybody h4').first.inner_text()=='不定形'
   assert '1d6+3' not in page.locator('#librarybody .library-entry').first.inner_text()
   assert '1体' in page.locator('#librarybody .library-entry').first.inner_text()
-  page.evaluate("s.library.monsters.slime.identified=true;renderLibrary()")
-  assert page.locator('#libraryprogress').inner_text()=='モンスター 1/114 · アイテム 2/87'
+  back_to_town(page)
+  page.evaluate("s.library.monsters.slime.identified=true;save()")
+  open_library(page)
+  assert page.locator('#libraryprogress').inner_text().startswith('モンスター 1/114 · アイテム 2/87 · ')
   assert page.locator('#librarybody h4').first.inner_text()=='スライム'
   assert '1d6+3' in page.locator('#librarybody .library-entry').first.inner_text()
   assert '初撃破階' not in page.locator('#librarybody .library-entry').first.inner_text()
   assert page.locator('#librarybody dl').count()==1
   page.screenshot(path=f'/tmp/library-monsters-{width}.png')
-  page.locator('#librarytab-items').click()
   for kind, name in [('head','鉄兜'),('body','板金鎧'),('medicine','傷薬')]:
-    page.locator('#libraryitemtab-'+kind).click()
+    show(page,'items',kind=kind)
     assert name in page.locator('#librarybody h4').all_text_contents()
     assert page.locator('#librarybody dl').count()==1
   page.screenshot(path=f'/tmp/library-items-{width}.png')
-  assert page.locator('#librarydialog').evaluate('(e)=>e.scrollWidth<=e.clientWidth')
   assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
   page.locator('#librarytab-items').focus();page.keyboard.press('ArrowLeft')
   assert page.locator('#librarytab-monsters').get_attribute('aria-selected')=='true'
-  page.locator('#libraryclose').click()
+  back_to_town(page)
   page.locator('#entrance').click();page.wait_for_function('!logBusy()')
   assert page.locator('#party .card').count()==6
   page.locator('#party').click();page.locator('#statsclose').click()

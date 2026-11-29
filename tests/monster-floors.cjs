@@ -73,16 +73,18 @@ for (const id of ['succubus', 'daidaraboti']) {
   assert.equal(value, '9F・10F');
 }
 
-// Library: multi-floor monsters appear only on their primary floor tab.
+// Library: multi-floor monsters are grouped under their primary floor. Until identified,
+// only that floor finds them; once identified, every floor they appear on does.
 {
   const { game } = require('../scripts/sim/harness.cjs');
   const g = game(null, () => .5);
-  for (const floor of [9, 10]) {
-    g.run(`renderLibrary('monsters',1,'weapon',${floor})`);
-    for (const id of ['succubus', 'daidaraboti', 'kashadokuro']) {
-      assert.equal(g.run(`$('#librarybody').children.some(e=>e.attributes['data-library-entry']==='monster-${id}')`), floor === 9, `${id} on primary floor tab ${floor}`);
-    }
-  }
+  const ids = ['succubus', 'daidaraboti', 'kashadokuro'];
+  const inFloor = floor => JSON.parse(g.run(`JSON.stringify(librarySelect(libraryCatalog().monsters,{floor:${floor}}).map(e=>e.key))`));
+  for (const id of ids) assert.equal(g.run(`libraryCatalog().monsters.find(e=>e.key==='monster-${id}').group`), 9, id);
+  for (const floor of [9, 10]) for (const id of ids) assert.equal(inFloor(floor).includes('monster-' + id), floor === 9, `${id} unknown on ${floor}F`);
+  g.run("for(const id of ['succubus','daidaraboti','kashadokuro'])s.library.monsters[id]={identified:true,count:0}");
+  for (const id of ['succubus', 'daidaraboti']) assert.equal(inFloor(10).includes('monster-' + id), true, `${id} identified on 10F`);
+  assert.equal(inFloor(10).includes('monster-kashadokuro'), g.run("enemyDefinition('kashadokuro').floors.includes(10)"));
 }
 
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'monster-floors-'));
