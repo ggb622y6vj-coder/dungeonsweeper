@@ -147,7 +147,7 @@ console.log('PASS library: complete catalog, floor order, guardian/lord marks, o
  const all=catalog(g,'libraryCatalog().monsters'),wolf=all.find(e=>e.key==='monster-wolf'),d=catalog(g,'wolf');
  assert.equal(wolf.status,'seen');assert.equal(wolf.name,d.unknown);assert.equal(wolf.race,d.race);
  assert.deepEqual(wolf.facts,[['種族',d.race],['撃破数','2体']]);
- assert.deepEqual(wolf.stats,[['HP','2d5+3'],['集団数','1d2+1'],['攻撃力','1d6+2']]);
+ assert.deepEqual(wolf.stats,[]);
  assert.equal(wolf.sprite,g.run("monsterSpritePath('wolf',false)"));
  assert.match(wolf.sprite,/^assets\/monsters\/unknown\//,'race sprite until identified');
  assert.ok(!wolf.search.includes(g.run("libraryNormalize(wolf.name)")),'the true name is not searchable');
@@ -157,13 +157,15 @@ console.log('PASS library: complete catalog, floor order, guardian/lord marks, o
  assert.deepEqual(pick('monsters',{q:'すらいむ'}),['monster-slime'],'kana-insensitive');
  assert.deepEqual(pick('monsters',{q:'ｽﾗｲﾑ 1f'}),['monster-slime'],'half-width and several terms');
  assert.deepEqual(pick('monsters',{q:'スライム 獣'}),[],'all terms must match');
- assert.deepEqual(pick('monsters',{q:'HP 2d5+3 集団数 1d2+1 攻撃力 1d6+2'}),['monster-wolf']);
+ assert.deepEqual(pick('monsters',{q:'2d5+3'}),[]);
+ assert.deepEqual(pick('monsters',{q:'HP'}),['monster-slime']);
  assert.deepEqual(pick('monsters',{q:'HP 1d6+3 集団数 1d2+1 攻撃力 1d4'}),['monster-slime']);
  assert.deepEqual(pick('monsters',{q:'HP',status:'unknown'}),[]);
- assert.deepEqual(pick('monsters',{q:'攻撃力 2d10+5'}),['monster-dynamotuboro']);
+ assert.deepEqual(pick('monsters',{q:'2d10+5'}),[]);
  assert.deepEqual(pick('monsters',{q:'物理ダメージ'}),[]);
  assert.deepEqual(pick('monsters',{q:'麻痺のブレス'}),[]);
  g.run("s.library.monsters.dynamotuboro.identified=true");
+ assert.deepEqual(pick('monsters',{q:'2d10+5'}),['monster-dynamotuboro']);
  assert.deepEqual(pick('monsters',{q:'攻撃力 2d10+5 麻痺のブレス'}),['monster-dynamotuboro']);
  assert.ok(pick('monsters',{race:d.race}).includes('monster-wolf'));
  assert.ok(pick('monsters',{race:d.race}).every(k=>['monster-wolf','monster-slime','monster-dynamotuboro'].includes(k)),'race filter ignores undiscovered monsters');
@@ -182,7 +184,7 @@ console.log('PASS library: complete catalog, floor order, guardian/lord marks, o
  console.log('PASS library: race sprites before identification; search and filters only see what each entry shows');
 }
 
-// Rendered stats sit immediately below the heading; ability tags live inside it.
+// Identified cards show the unknown name before the stats; ability tags stay in the heading.
 {
  const g=game();
  g.run(`s.library.monsters = {
@@ -194,16 +196,18 @@ console.log('PASS library: complete catalog, floor order, guardian/lord marks, o
   return $('#librarybody').children.find(card=>card.attributes['data-library-entry']==='monster-'+id);
  }`);
  const title=id=>catalog(g,`monsterCard('${id}').children.find(e=>e.className==='library-title').children`);
- for(const [id,stats] of [
-  ['slime',['HP 1d6+3','集団数 1d2+1','攻撃力 1d4']],
-  ['wolf',['HP 2d5+3','集団数 1d2+1','攻撃力 1d6+2']]
- ]){
-  const [heading,summary]=title(id);
-  assert.equal(heading.tagName,'H4');
-  assert.deepEqual(heading.children,[]);
-  assert.equal(summary.className,'library-monster-stats');
-  assert.deepEqual(summary.children.map(e=>e.textContent),stats);
- }
+ const [heading,subtext,summary]=title('slime');
+ assert.equal(title('slime').length,3);
+ assert.equal(heading.tagName,'H4');
+ assert.deepEqual(heading.children,[]);
+ assert.equal(subtext.className,'library-subtext');
+ assert.equal(subtext.textContent,g.run("enemyDefinition('slime').unknown"));
+ assert.equal(summary.className,'library-monster-stats');
+ assert.deepEqual(summary.children.map(e=>e.className),Array(3).fill('library-monster-stat'));
+ assert.deepEqual(summary.children.map(e=>e.children.map(part=>part.textContent)),[
+  ['HP','1d6+3'],['集団数','1d2+1'],['攻撃力','1d4']
+ ]);
+ assert.deepEqual(title('wolf').map(e=>[e.tagName,e.textContent]),[['H4',g.run("enemyDefinition('wolf').unknown")]]);
  assert.deepEqual(title('goblin').map(e=>e.tagName),['H4']);
  const tags=id=>title(id)[0].children.map(e=>[e.textContent,e.className]);
  assert.deepEqual(tags('evileye'),[['麻痺','ailment-tag ailment-paralysis'],['石化','ailment-tag ailment-stone'],['後衛攻撃','ailment-tag ailment-other']]);
@@ -212,7 +216,7 @@ console.log('PASS library: complete catalog, floor order, guardian/lord marks, o
  assert.ok(tags('reaper').some(([label,cls])=>label==='即死'&&cls==='ailment-tag ailment-dead'));
  assert.ok(tags('reaper').some(([label,cls])=>label==='毒無効'&&cls==='ailment-tag ailment-poison'));
  assert.ok(g.run("monsterCard('evileye').children.find(e=>e.tagName==='DL').children.every(e=>!['HP','集団数','攻撃力','特殊能力'].includes(e.textContent))"));
- console.log('PASS library: stats below the heading and coloured ability tags inside it');
+ console.log('PASS library: identified-only stat cells after the unknown name, with coloured ability tags in the heading');
 }
 
 g=party();g.run('enterDungeon()');g.drain();

@@ -103,15 +103,16 @@ with sync_playwright() as p:
   page.locator('#itemchoiceconfirm').click()
   page.reload()
   open_library(page)
-  # A kill without the 識別 spell shows the unknown name, basic stats and kill count.
+  # A kill without the 識別 spell shows the unknown name, race and kill count.
   assert page.locator('#librarybody h4').first.inner_text()=='不定形'
-  assert 'HP 1d6+3' in page.locator('#librarybody .library-entry .library-monster-stats').first.inner_text()
+  assert page.locator('#librarybody .library-entry').first.locator('.library-subtext, .library-monster-stats').count()==0
   assert '1体' in page.locator('#librarybody .library-entry').first.inner_text()
   back_to_town(page)
   page.evaluate("s.library.monsters.slime.identified=true;save()")
   open_library(page)
   assert page.locator('#librarybody h4').first.inner_text()=='スライム'
-  assert '1d6+3' in page.locator('#librarybody .library-entry').first.inner_text()
+  stats=page.locator('#librarybody .library-entry').first.locator('h4 + .library-subtext + .library-monster-stats')
+  assert stats.locator('.library-monster-stat > span:last-child').all_inner_texts()==['1d6+3','1d2+1','1d4']
   assert '初撃破階' not in page.locator('#librarybody .library-entry').first.inner_text()
   assert page.locator('#librarybody dl').count()==1
   page.screenshot(path=f'/tmp/library-monsters-{width}.png')

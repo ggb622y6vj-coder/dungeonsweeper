@@ -70,10 +70,12 @@ with sync_playwright() as p:
         assert wolf.locator('h4').inner_text() == facts['wolf']['unknown']
         assert facts['wolf']['name'] not in wolf.inner_text()
         assert wolf.locator('dd').all_inner_texts() == [facts['wolf']['race'], '1体']
-        assert wolf.locator('h4 + .library-monster-stats > span').all_inner_texts() == ['HP 2d5+3', '集団数 1d2+1', '攻撃力 1d6+2']
+        assert wolf.locator('.library-subtext, .library-monster-stats').count() == 0
         assert goblin.locator('h4').inner_text() == '？？？' and goblin.locator('dl').count() == 0
         assert goblin.locator('.library-monster-stats').count() == 0
         assert slime.locator('h4').inner_text() == facts['slime']['name']
+        assert slime.locator('h4 + .library-subtext').inner_text() == facts['slime']['unknown']
+        assert slime.locator('.library-subtext + .library-monster-stats > .library-monster-stat > span:last-child').all_inner_texts() == ['1d6+3', '1d2+1', '1d4']
         page.screenshot(path=str(OUT / f'monsters-{width}.png'))
 
         # Layout: two card columns on desktop, one on phones; no horizontal scroll.
@@ -87,8 +89,10 @@ with sync_playwright() as p:
         assert page.locator('#librarycount').inner_text() == '0件 / 114件'
         show(page, 'monsters', q=facts['wolf']['unknown'])
         assert keys(page) == ['monster-wolf']
-        show(page, 'monsters', q='攻撃力 1d6+2')
-        assert keys(page) == ['monster-wolf']
+        show(page, 'monsters', q='2d5+3')
+        assert keys(page) == []
+        show(page, 'monsters', q='1d6+3')
+        assert keys(page) == ['monster-slime']
         show(page, 'monsters', q=facts['goblin']['name'])
         assert keys(page) == []
         show(page, 'monsters', q='', race=facts['wolf']['race'])

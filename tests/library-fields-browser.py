@@ -55,8 +55,10 @@ with sync_playwright() as p:
             assert e.locator('dt').all_inner_texts() == order, e.locator('dt').all_inner_texts()
             fields = dict(zip(order, e.locator('dd').all_inner_texts()))
             assert tuple(fields[label] for label in ('種族', '出現階', '経験値')) == (race, floor, xp), fields
-            stats = e.locator('h4 + .library-monster-stats > span').all_inner_texts()
-            assert stats[0] == f'HP {hp}' and stats[2] == f'攻撃力 {dmg}', stats
+            stats = e.locator('h4 + .library-subtext + .library-monster-stats > .library-monster-stat')
+            assert stats.locator('.library-monster-stat-label').all_inner_texts() == ['HP', '集団数', '攻撃力']
+            values = stats.locator('span:last-child').all_inner_texts()
+            assert values[0] == hp and values[2] == dmg, values
             assert fields['撃破数'] == {'rat': '3体', 'evileye': '1体', 'daidaraboti': '2体'}[key]
             box = e.bounding_box()
             assert box['x'] >= 0 and box['x'] + box['width'] <= width

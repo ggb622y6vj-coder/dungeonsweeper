@@ -451,7 +451,9 @@ header{padding-bottom:12px}
 .library-entry[data-status="unknown"]{background:transparent;color:var(--green-79)}
 .library-title{min-width:0}
 .library-entry h4{margin:0;font-size:15px}
-.library-monster-stats{display:flex;flex-wrap:wrap;gap:2px 12px;margin:4px 0 0;font-size:12px;color:var(--gold-88)}
+.library-monster-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px;font-size:12px;line-height:1.4;color:var(--gold-88)}
+.library-monster-stat{display:grid;align-content:start;gap:2px;padding:4px 6px;border:1px solid var(--line);border-radius:4px;background:var(--gray-28);text-align:center}
+.library-monster-stat-label{color:var(--green-79)}
 .library-subtext{display:block;margin-top:2px;font-size:12px;color:var(--green-79);font-weight:400;letter-spacing:0}
 .library-entry dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;font-size:12px;line-height:1.55;margin:8px 0 0}
 #librarybody[data-category="monsters"] .library-entry dl{grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr)}

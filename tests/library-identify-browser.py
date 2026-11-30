@@ -61,6 +61,7 @@ with sync_playwright() as p:
         assert slime.locator('.library-sprite img').get_attribute('src') == 'assets/monsters/slime.png'
         assert '不確定名' not in slime.inner_text() and '確定名' not in slime.inner_text()
         assert sub.bounding_box()['y'] >= slime.locator('h4').bounding_box()['y'] + slime.locator('h4').bounding_box()['height'] - 1
+        assert slime.locator('h4 + .library-subtext + .library-monster-stats > .library-monster-stat').count() == 3
         assert float(sub.evaluate('e=>parseFloat(getComputedStyle(e).fontSize)')) < float(slime.locator('h4').evaluate('e=>parseFloat(getComputedStyle(e).fontSize)'))
         assert '撃破数' in slime.inner_text() and '0体' in slime.inner_text()
         page.screenshot(path=str(output / f'identified-{width}.png'))
@@ -68,7 +69,7 @@ with sync_playwright() as p:
             e = entry(page, key)
             d = page.evaluate(f"(({{race,unknown}})=>({{race,unknown}}))(ENEMIES.find(d=>d.id==='{key}'))")
             assert e.locator('h4').inner_text() == d['unknown']
-            assert e.locator('.library-subtext').count() == 0
+            assert e.locator('.library-subtext, .library-monster-stats').count() == 0
             assert e.locator('dt').all_inner_texts() == ['種族', '撃破数'] and e.locator('dd').all_inner_texts() == [d['race'], kills]
             src = e.locator('.library-sprite img').get_attribute('src')
             assert src.startswith('assets/monsters/unknown/') and key not in src, src

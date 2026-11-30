@@ -188,3 +188,4 @@
 | 150 | 2026-11-28 | 確定済みの敵を114体の固有ドット絵で表示（未確定の間は種族画像のまま） | 792a61f | [spec](specs/150-monster-unique-sprites.md) | [実施](reports/150.md) |
 | 151 | 2026-11-29 | 図書館を検索・絞り込みできる一画面にし、モンスターカードに画像を表示 | de38b53 | [spec](specs/151-library-searchable-page.md) | [実施](reports/151.md) |
 | 152 | 2026-11-30 | 図書館の進捗表示を消し、特殊能力を見出しの色付きタグへ移し、HP・集団数・攻撃力を名前の下に独立表示。ダイナモツボロのブレスを麻痺のブレスに改名 | bdd3b75 | [spec](specs/152-library-card-layout.md) | [実施](reports/152.md) |
+| 153 | 2026-11-30 | モンスターカードの並びを名前→不確定名→HP等にし、HP・集団数・攻撃力をラベル付き3セルで識別済みだけに表示 | （統合時に記録） | [spec](specs/153-library-monster-card-order.md) | [実施](reports/153.md) |

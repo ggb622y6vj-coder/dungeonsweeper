@@ -22,9 +22,19 @@ MONSTER_DETAILS = '''lists => lists.map(list => {
     const boxes = cells.map(cell => cell.getBoundingClientRect());
     const overlap = boxes.some((a, i) => boxes.slice(i + 1).some(b =>
         a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom));
+    const stats = list.parentElement.querySelector('h4 + .library-subtext + .library-monster-stats');
+    const statCells = [...(stats?.children || [])];
+    const statBoxes = statCells.map(cell => cell.getBoundingClientRect());
     return {
         id: list.parentElement.dataset.libraryEntry.slice('monster-'.length),
-        stats: [...list.parentElement.querySelectorAll('h4 + .library-monster-stats > span')].map(e => e.textContent),
+        stats: statCells.map(cell => [...cell.children].map(part => part.textContent)),
+        statLayout: statCells.length === 3 && statCells.every((cell, i) =>
+            getComputedStyle(cell).borderTopStyle === 'solid' &&
+            statBoxes[i].top === statBoxes[0].top &&
+            (i === 0 || statBoxes[i - 1].right < statBoxes[i].left) &&
+            cell.scrollWidth <= cell.clientWidth + 1 &&
+            [...cell.children].every(part => part.scrollWidth <= part.clientWidth + 1 &&
+                part.getBoundingClientRect().height <= parseFloat(getComputedStyle(part).fontSize) * 1.5)),
         resist: fields['呪文抵抗（魔／僧）'],
         extraFields: ['HP', '集団数', '攻撃力', '物理ダメージ', '特殊能力'].filter(label => label in fields),
         tracks: getComputedStyle(list).gridTemplateColumns.split(' ').length,
@@ -51,7 +61,7 @@ with sync_playwright() as p:
                 const [min, max] = d.groupSize;
                 const group = min === max ? String(min) : `1d${max - min + 1}${min >= 2 ? `+${min - 1}` : ''}`;
                 const dice = ([n, sides, add]) => `${n}d${sides}${add > 0 ? '+' : ''}${add || ''}`;
-                const stats = [`HP ${dice(d.hp)}`, `集団数 ${group}`, `攻撃力 ${dice(d.attack)}`];
+                const stats = [['HP', dice(d.hp)], ['集団数', group], ['攻撃力', dice(d.attack)]];
                 const resist = `${Math.round(d.mageResist * 100)}/${Math.round(d.priestResist * 100)}`;
                 return {id: d.id, floor: d.floors[0], stats, resist};
             });
@@ -73,10 +83,11 @@ with sync_playwright() as p:
             for monster in monsters:
                 entry = by_id[monster['id']]
                 assert (entry['stats'], entry['resist']) == (monster['stats'], monster['resist']), entry
+                assert entry['statLayout'], (width, entry)
                 assert not entry['extraFields'], entry
                 assert entry['tracks'] == 4 and not entry['overlap'] and not entry['overflow'], (width, entry)
                 if entry['id'] == 'slime':
-                    assert (entry['stats'], entry['resist']) == (['HP 1d6+3', '集団数 1d2+1', '攻撃力 1d4'], '0/0')
+                    assert (entry['stats'], entry['resist']) == ([['HP', '1d6+3'], ['集団数', '1d2+1'], ['攻撃力', '1d4']], '0/0')
             if floor == 1:
                 page.screenshot(path=str(output / f'library-{width}.png'))
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), 'horizontal scroll'

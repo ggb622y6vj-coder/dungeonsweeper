@@ -107,7 +107,7 @@ function libraryCatalog(){
    name:known?d.name:seen?(d.unknown||'？？？'):'？？？',
    mark:known?(d.id==='labyrinthlord'?'★ 迷宮の主':d.boss?'◆ 守護者':''):'',
    subtext:known?d.unknown||'':'',tags:known?libraryMonsterAbilities(d):[],
-   stats:seen?libraryMonsterStats(d):[],
+   stats:known?libraryMonsterStats(d):[],
    sprite:seen?monsterSpritePath(d.id,known):'',
    race:seen?d.race:'',floors:known?d.floors.slice():[d.floors[0]],
    facts:known?libraryMonsterFacts(d,record):seen?[['種族',d.race],['撃破数',`${record.count||0}体`]]:[]};
@@ -210,16 +210,23 @@ function libraryUI() {
       heading.append(label);
     }
     title.append(heading);
-    if (entry.stats?.length) {
-      const stats = document.createElement('p');
-      stats.className = 'library-monster-stats';
-      for (const [label, value] of entry.stats) stats.append(libraryElement('span', `${label} ${value}`));
-      title.append(stats);
-    }
     if (entry.subtext) {
       const sub = libraryElement('small', entry.subtext);
       sub.className = 'library-subtext';
       title.append(sub);
+    }
+    if (entry.stats?.length) {
+      const stats = document.createElement('div');
+      stats.className = 'library-monster-stats';
+      for (const [label, value] of entry.stats) {
+        const cell = document.createElement('div');
+        cell.className = 'library-monster-stat';
+        const caption = libraryElement('span', label);
+        caption.className = 'library-monster-stat-label';
+        cell.append(caption, libraryElement('span', value));
+        stats.append(cell);
+      }
+      title.append(stats);
     }
     el.append(title);
     if (entry.facts.length) {
