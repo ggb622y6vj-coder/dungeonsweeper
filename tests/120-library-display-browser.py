@@ -22,13 +22,15 @@ MONSTER_DETAILS = '''lists => lists.map(list => {
     const boxes = cells.map(cell => cell.getBoundingClientRect());
     const overlap = boxes.some((a, i) => boxes.slice(i + 1).some(b =>
         a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom));
-    const stats = list.parentElement.querySelector('h4 + .library-subtext + .library-monster-stats');
+    const stats = list.parentElement.querySelector('h4 > .library-monster-stats');
     const statCells = [...(stats?.children || [])];
     const statBoxes = statCells.map(cell => cell.getBoundingClientRect());
     return {
         id: list.parentElement.dataset.libraryEntry.slice('monster-'.length),
         stats: statCells.map(cell => [...cell.children].map(part => part.textContent)),
-        statLayout: statCells.length === 3 && statCells.every((cell, i) =>
+        statLayout: statCells.length === 3 && stats.offsetWidth < stats.parentElement.clientWidth &&
+            stats.getBoundingClientRect().right <= stats.parentElement.getBoundingClientRect().right + 1 &&
+            statCells.every((cell, i) =>
             getComputedStyle(cell).borderTopStyle === 'solid' &&
             statBoxes[i].top === statBoxes[0].top &&
             (i === 0 || statBoxes[i - 1].right < statBoxes[i].left) &&

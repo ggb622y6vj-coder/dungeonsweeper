@@ -37,7 +37,8 @@ with sync_playwright() as p:
         page.evaluate('''const r=generateRecruit('A',0);registerRecruit(r);changeRecruitParty(r.members.id,true);
           s.library.monsters={rat:{count:3,firstFloor:1},evileye:{count:1,firstFloor:8},daidaraboti:{count:2,firstFloor:10},
             slime:{count:1,firstFloor:1},poisonslime:{count:1,firstFloor:2},kashadokuro:{count:1},
-            dynamotuboro:{count:1},bluedragon:{count:1},poisongiant:{count:1},reaper:{count:1},watcher:{count:1}};
+            dynamotuboro:{count:1},bluedragon:{count:1},poisongiant:{count:1},reaper:{count:1},watcher:{count:1},
+            stone:{count:1},labyrinthlord:{count:1}};
           delete s.library.monsterIdentifyVersion;save();''')
         page.reload()
         open_library(page)
@@ -45,6 +46,10 @@ with sync_playwright() as p:
         assert page.locator('#libraryfilter-floor option').all_inner_texts() == ['すべて'] + [f'{f}F' for f in range(1, 11)]
         assert '地下' not in page.locator('#librarybody').inner_text()
         assert '初撃破階' not in page.locator('#librarybody').inner_text()
+        guardian_heading = page.locator('[data-library-entry="monster-stone"] h4')
+        assert guardian_heading.evaluate('e => e.firstChild.textContent') == '石の番人'
+        assert '◆ 守護者' not in page.locator('#librarybody').inner_text()
+        assert '★ 迷宮の主' in page.locator('[data-library-entry="monster-labyrinthlord"] h4').inner_text()
         for key, (race, floor, hp, dmg, xp) in CSV.items():
             show(page, 'monsters', floor=primary_floor(page, key))
             e = page.locator(f'[data-library-entry="monster-{key}"]')
@@ -55,7 +60,7 @@ with sync_playwright() as p:
             assert e.locator('dt').all_inner_texts() == order, e.locator('dt').all_inner_texts()
             fields = dict(zip(order, e.locator('dd').all_inner_texts()))
             assert tuple(fields[label] for label in ('種族', '出現階', '経験値')) == (race, floor, xp), fields
-            stats = e.locator('h4 + .library-subtext + .library-monster-stats > .library-monster-stat')
+            stats = e.locator('h4 > .library-monster-stats > .library-monster-stat')
             assert stats.locator('.library-monster-stat-label').all_inner_texts() == ['HP', '集団数', '攻撃力']
             values = stats.locator('span:last-child').all_inner_texts()
             assert values[0] == hp and values[2] == dmg, values
@@ -67,7 +72,7 @@ with sync_playwright() as p:
             show(page, 'monsters', floor=primary_floor(page, key))
         def tags(key):
             select(key)
-            return page.locator(f'[data-library-entry="monster-{key}"] h4 .ailment-tag')
+            return page.locator(f'[data-library-entry="monster-{key}"] h4 + .library-subtext + .library-monster-abilities > .ailment-tag')
         assert [t.inner_text() for t in tags('evileye').all()] == ['麻痺', '石化', '後衛攻撃']
         evileye = page.locator('[data-library-entry="monster-evileye"]')
         assert [t.inner_text() for t in tags('evileye').all()].count('麻痺') == 1
@@ -91,7 +96,7 @@ with sync_playwright() as p:
         assert tags('watcher').filter(has_text='氷のブレス').evaluate(STYLE) == ice_resist
         for key, label, kind in (
             ('dynamotuboro', '麻痺のブレス', 'paralysis'), ('bluedragon', '雷のブレス（麻痺）', 'paralysis'),
-            ('poisongiant', '毒のブレス', 'poison'), ('reaper', '即死', 'dead'), ('reaper', '毒無効', 'poison'),
+            ('poisongiant', '毒のブレス', 'poison'), ('reaper', '即死', 'dead'), ('reaper', '毒無効', 'poison-resist'),
         ):
             tag = tags(key).filter(has_text=label)
             assert tag.inner_text() == label and tag.get_attribute('class') == f'ailment-tag ailment-{kind}'
@@ -100,12 +105,15 @@ with sync_playwright() as p:
         # Same colours as the party-screen tags (same shared CSS classes).
         for key, kind in (('poisonslime', 'poison'), ('evileye', 'paralysis'), ('evileye', 'stone')):
             select(key)
-            lib = page.locator(f'[data-library-entry="monster-{key}"] h4 .ailment-{kind}')
+            lib = page.locator(f'[data-library-entry="monster-{key}"] .library-monster-abilities .ailment-{kind}')
             ref = page.evaluate(f'''(()=>{{const e=document.createElement('span');e.className='ailment-tag ailment-{kind}';
               document.body.append(e);const c=getComputedStyle(e),v=[c.color,c.backgroundColor,c.borderTopColor].join();e.remove();return v}})()''')
             assert lib.evaluate(STYLE) == ref, (kind, lib.evaluate(STYLE), ref)
         other = tags('rat').first.evaluate(STYLE)
-        assert other != tags('poisonslime').first.evaluate(STYLE)
+        poison = tags('poisonslime').filter(has_text='毒').evaluate(STYLE)
+        assert other != poison
+        assert tags('poisongiant').filter(has_text='毒のブレス').evaluate(STYLE) == poison
+        assert tags('reaper').filter(has_text='毒無効').evaluate(STYLE) != poison
         # Tags wrap inside the entry without horizontal overflow.
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), 'horizontal scroll'
         assert page.evaluate("[...document.querySelectorAll('#librarybody dd')].every(e=>e.scrollWidth<=e.clientWidth+1)")

@@ -110,8 +110,8 @@ with sync_playwright() as p:
   back_to_town(page)
   page.evaluate("s.library.monsters.slime.identified=true;save()")
   open_library(page)
-  assert page.locator('#librarybody h4').first.inner_text()=='スライム'
-  stats=page.locator('#librarybody .library-entry').first.locator('h4 + .library-subtext + .library-monster-stats')
+  assert page.locator('#librarybody h4').first.evaluate('e => e.firstChild.textContent')=='スライム'
+  stats=page.locator('#librarybody .library-entry').first.locator('h4 > .library-monster-stats')
   assert stats.locator('.library-monster-stat > span:last-child').all_inner_texts()==['1d6+3','1d2+1','1d4']
   assert '初撃破階' not in page.locator('#librarybody .library-entry').first.inner_text()
   assert page.locator('#librarybody dl').count()==1

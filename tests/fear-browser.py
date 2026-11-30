@@ -58,8 +58,9 @@ with sync_playwright() as p:
             show(page, 'monsters', floor=floor)
             entry = page.locator(f'[data-library-entry="monster-{key}"]')
             entry.scroll_into_view_if_needed()
-            assert entry.is_visible() and entry.locator('h4 .ailment-fear').inner_text() == '恐怖'
-            assert entry.locator('.library-chance').count() == 0 and '%' not in entry.locator('h4').inner_text()
+            abilities = entry.locator('h4 + .library-subtext + .library-monster-abilities')
+            assert entry.is_visible() and abilities.locator('.ailment-fear').inner_text() == '恐怖'
+            assert entry.locator('.library-chance').count() == 0 and '%' not in abilities.inner_text()
             no_overflow(page)
         page.screenshot(path=str(output / f'fear-library-{width}.png'))
         back_to_town(page)

@@ -54,7 +54,8 @@ function libraryMonsterAbilities(d){
  if(d.resistance&&d.resistance!=='なし'){
   for(const label of d.resistance.split(/[・、]/)){
    const element=label.replace(/(?:無効|半減)$/,'');
-   abilities.push({label,kind:LIBRARY_ELEMENT_TAGS[element]||'other'});
+   const kind=label==='毒無効'||label==='毒半減'?'poison-resist':LIBRARY_ELEMENT_TAGS[element]||'other';
+   abilities.push({label,kind});
   }
  }
  return abilities;
@@ -105,7 +106,7 @@ function libraryCatalog(){
   const status=known?'known':seen?'seen':'unknown';
   return {key:'monster-'+d.id,category:'monsters',status,order,group:d.floors[0],groupLabel:`${d.floors[0]}F`,
    name:known?d.name:seen?(d.unknown||'？？？'):'？？？',
-   mark:known?(d.id==='labyrinthlord'?'★ 迷宮の主':d.boss?'◆ 守護者':''):'',
+   mark:known&&d.id==='labyrinthlord'?'★ 迷宮の主':'',
    subtext:known?d.unknown||'':'',tags:known?libraryMonsterAbilities(d):[],
    stats:known?libraryMonsterStats(d):[],
    sprite:seen?monsterSpritePath(d.id,known):'',
@@ -204,10 +205,18 @@ function libraryUI() {
     const title = document.createElement('div');
     title.className = 'library-title';
     const heading = libraryElement('h4', entry.name + (entry.mark ? ' ' + entry.mark : ''));
-    for (const tag of entry.tags) {
-      const label = libraryElement('span', tag.label);
-      label.className = `ailment-tag ailment-${tag.kind}`;
-      heading.append(label);
+    if (entry.stats?.length) {
+      const stats = document.createElement('span');
+      stats.className = 'library-monster-stats';
+      for (const [label, value] of entry.stats) {
+        const cell = document.createElement('span');
+        cell.className = 'library-monster-stat';
+        const caption = libraryElement('span', label);
+        caption.className = 'library-monster-stat-label';
+        cell.append(caption, libraryElement('span', value));
+        stats.append(cell);
+      }
+      heading.append(stats);
     }
     title.append(heading);
     if (entry.subtext) {
@@ -215,18 +224,18 @@ function libraryUI() {
       sub.className = 'library-subtext';
       title.append(sub);
     }
-    if (entry.stats?.length) {
-      const stats = document.createElement('div');
-      stats.className = 'library-monster-stats';
-      for (const [label, value] of entry.stats) {
-        const cell = document.createElement('div');
-        cell.className = 'library-monster-stat';
-        const caption = libraryElement('span', label);
-        caption.className = 'library-monster-stat-label';
-        cell.append(caption, libraryElement('span', value));
-        stats.append(cell);
+    if (entry.tags.length) {
+      let tags = heading;
+      if (entry.category === 'monsters') {
+        tags = document.createElement('div');
+        tags.className = 'library-monster-abilities';
+        title.append(tags);
       }
-      title.append(stats);
+      for (const tag of entry.tags) {
+        const label = libraryElement('span', tag.label);
+        label.className = `ailment-tag ailment-${tag.kind}`;
+        tags.append(label);
+      }
     }
     el.append(title);
     if (entry.facts.length) {

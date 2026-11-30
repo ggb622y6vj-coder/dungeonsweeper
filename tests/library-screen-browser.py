@@ -73,9 +73,9 @@ with sync_playwright() as p:
         assert wolf.locator('.library-subtext, .library-monster-stats').count() == 0
         assert goblin.locator('h4').inner_text() == '？？？' and goblin.locator('dl').count() == 0
         assert goblin.locator('.library-monster-stats').count() == 0
-        assert slime.locator('h4').inner_text() == facts['slime']['name']
+        assert slime.locator('h4').evaluate('e => e.firstChild.textContent') == facts['slime']['name']
         assert slime.locator('h4 + .library-subtext').inner_text() == facts['slime']['unknown']
-        assert slime.locator('.library-subtext + .library-monster-stats > .library-monster-stat > span:last-child').all_inner_texts() == ['1d6+3', '1d2+1', '1d4']
+        assert slime.locator('h4 > .library-monster-stats > .library-monster-stat > span:last-child').all_inner_texts() == ['1d6+3', '1d2+1', '1d4']
         page.screenshot(path=str(OUT / f'monsters-{width}.png'))
 
         # Layout: two card columns on desktop, one on phones; no horizontal scroll.

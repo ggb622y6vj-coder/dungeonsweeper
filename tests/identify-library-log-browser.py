@@ -53,7 +53,7 @@ with sync_playwright() as p:
         open_library(page)
         for key in ('slime', 'wolf'):
             entry = page.locator(f'#librarybody [data-library-entry="monster-{key}"]')
-            assert entry.locator('h4').inner_text() == page.evaluate(f"ENEMIES.find(d=>d.id==='{key}').name")
+            assert entry.locator('h4').evaluate('e => e.firstChild.textContent') == page.evaluate(f"ENEMIES.find(d=>d.id==='{key}').name")
             assert entry.locator('.library-sprite img').get_attribute('src') == f'assets/monsters/{key}.png'
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), 'horizontal scroll'
         page.screenshot(path=str(output / f'library-{width}.png'))

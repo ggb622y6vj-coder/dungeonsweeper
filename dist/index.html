@@ -6,7 +6,7 @@
 --gold-32:#393323;--gold-46:#6b5420;--gold-55:#8a6c28;--gold-58:#8d7946;--gold-60:#8c805f;--gold-69:#ad976c;--gold-77:#c6b180;--gold-80:#d7b881;--gold-82:#dec28a;--gold-83:#f0c14a;--gold-84:#d7c9a8;--gold-87:#f3d18c;--gold-88:#e0d8bb;--gold-90:#f0dbb1;--gold-96:#fff0ca;--gold-97:#fff6df;
 --orange-30:#422c20;--orange-58:#a56232;--orange-75:#dc9e7d;--orange-82:#ffb05f;--orange-86:#ffbf82;
 --red-29:#3a2424;--red-33:#432e2c;--red-45:#8f3030;--red-51:#925251;--red-54:#a85050;--red-57:#b95353;--red-58:#a36b61;--red-75:#ff8686;--red-79:#ff9a8a;--red-82:#ffaaa5;--red-83:#f0b9b0;
---purple-29:#31243f;--purple-32:#382d43;--purple-51:#73578d;--purple-56:#8861ad;--purple-59:#8a709e;--purple-76:#c0a1ed;--purple-79:#d2a0ff;--purple-83:#d6bce8;--purple-83b:#d9b7ff;
+--purple-29:#31243f;--purple-32:#382d43;--purple-51:#73578d;--purple-56:#8861ad;--purple-59:#8a709e;--purple-76:#c0a1ed;--purple-79:#d2a0ff;--purple-83:#d6bce8;--purple-83b:#d9b7ff;--purple-86:#dfb6ec;
 --blue-30:#202f40;--blue-51:#466c79;--blue-53:#536f93;--blue-58:#527caa;--blue-77:#78b7ff;--blue-82:#a9c8ef;--blue-85:#acd2ff;
 --teal-10:#111e20;--teal-30:#203441;--teal-45:#405c62;--teal-58:#4e839b;--teal-87:#9ee0f9;--teal-93:#d3edf2;
 color-scheme:dark;--gold:var(--gold-80);--line:var(--green-34)}
@@ -451,10 +451,14 @@ header{padding-bottom:12px}
 .library-entry[data-status="unknown"]{background:transparent;color:var(--green-79)}
 .library-title{min-width:0}
 .library-entry h4{margin:0;font-size:15px}
-.library-monster-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px;font-size:12px;line-height:1.4;color:var(--gold-88)}
+.library-entry h4:has(> .library-monster-stats){display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.library-monster-stats{display:grid;grid-template-columns:repeat(3,minmax(0,max-content));max-width:100%;gap:6px;font-size:12px;line-height:1.4;color:var(--gold-88);font-weight:400}
 .library-monster-stat{display:grid;align-content:start;gap:2px;padding:4px 6px;border:1px solid var(--line);border-radius:4px;background:var(--gray-28);text-align:center}
 .library-monster-stat-label{color:var(--green-79)}
 .library-subtext{display:block;margin-top:2px;font-size:12px;color:var(--green-79);font-weight:400;letter-spacing:0}
+.library-monster-abilities{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.library-monster-abilities .ailment-tag{margin:0;font-size:11px;white-space:normal}
+.library-monster-abilities .ailment-poison-resist{color:var(--purple-86);background:var(--purple-32);border-color:var(--purple-59)}
 .library-entry dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;font-size:12px;line-height:1.55;margin:8px 0 0}
 #librarybody[data-category="monsters"] .library-entry dl{grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr)}
 .library-entry dt{color:var(--green-79)}
