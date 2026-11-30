@@ -193,4 +193,4 @@
 | 155 | 2026-11-30 | 行動確認で、列を指定する呪文も「呪文名 → N列」と出す | b8da83b | [spec](specs/155-command-review-spell-column.md) | [実施](reports/155.md) |
 | 156 | 2026-11-30 | 列全体へのダメージのログを列ごとに1行へまとめる | 557f519 | [spec](specs/156-column-damage-log-summary.md) | [実施](reports/156.md) |
 | 157 | 2026-12-01 | 昇降機の画像を120pxに小さくし、階のテーマ色に合わせる | 3a441a7 | [spec](specs/157-elevator-image-size-tint.md) | [実施](reports/157.md) |
-| 158 | 2026-12-01 | 図書館カードで数値を見出しへ、特殊能力を未確定名の下へ入れ替え、「◆ 守護者」を消し、毒耐性のタグ色を変える | （統合時に記録） | [spec](specs/158-library-card-swap-stats-abilities.md) | [実施](reports/158.md) |
+| 158 | 2026-12-01 | 図書館カードで数値を見出しへ、特殊能力を未確定名の下へ入れ替え、「◆ 守護者」を消し、毒耐性のタグ色を変える | a76029c | [spec](specs/158-library-card-swap-stats-abilities.md) | [実施](reports/158.md) |
