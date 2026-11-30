@@ -161,6 +161,7 @@ console.log('PASS library: complete catalog, floor order, labyrinth lord mark, o
  assert.deepEqual(pick('monsters',{q:'2d5+3'}),[]);
  assert.deepEqual(pick('monsters',{q:'HP'}),['monster-slime']);
  assert.deepEqual(pick('monsters',{q:'HP 1d6+3 集団数 1d2+1 攻撃力 1d4'}),['monster-slime']);
+ assert.deepEqual(pick('monsters',{q:'出現階 1F 呪文抵抗 0/0 経験値 6'}),['monster-slime']);
  assert.deepEqual(pick('monsters',{q:'HP',status:'unknown'}),[]);
  assert.deepEqual(pick('monsters',{q:'2d10+5'}),[]);
  assert.deepEqual(pick('monsters',{q:'物理ダメージ'}),[]);
@@ -216,7 +217,7 @@ console.log('PASS library: complete catalog, floor order, labyrinth lord mark, o
  assert.deepEqual(title('wolf').map(e=>[e.tagName,e.textContent]),[['H4',g.run("enemyDefinition('wolf').unknown")]]);
  assert.deepEqual(title('goblin').map(e=>e.tagName),['H4']);
  assert.equal(title(g.run('guardian.id'))[0].textContent,g.run('guardian.name'));
- assert.equal(title('labyrinthlord')[0].textContent,g.run("enemyDefinition('labyrinthlord').name")+' ★ 迷宮の主');
+ assert.equal(title('labyrinthlord')[0].textContent,g.run("enemyDefinition('labyrinthlord').name"));
  const tags=id=>{
   const [heading,subtext,abilities]=title(id);
   assert.deepEqual(heading.children.map(e=>e.className),['library-monster-stats']);
@@ -232,8 +233,44 @@ console.log('PASS library: complete catalog, floor order, labyrinth lord mark, o
  assert.ok(tags('poisonslime').some(([label,cls])=>label==='毒'&&cls==='ailment-tag ailment-poison'));
  assert.ok(tags('poisongiant').some(([label,cls])=>label==='毒のブレス'&&cls==='ailment-tag ailment-poison'));
  assert.deepEqual(catalog(g,"libraryMonsterAbilities({...enemyDefinition('slime'),resistance:'毒半減'})"),[{label:'毒半減',kind:'poison-resist'}]);
- assert.ok(g.run("monsterCard('evileye').children.find(e=>e.tagName==='DL').children.every(e=>!['HP','集団数','攻撃力','特殊能力'].includes(e.textContent))"));
+ assert.ok(g.run("$('#librarybody').children.filter(e=>e.attributes['data-status']==='known').every(e=>e.tabIndex===0&&e.attributes['aria-haspopup']==='dialog'&&typeof e.onclick==='function'&&!e.children.some(c=>c.tagName==='DL'))"));
+ assert.deepEqual(catalog(g,"monsterCard('wolf').children.find(e=>e.tagName==='DL').children.map(e=>e.textContent)"),['種族',g.run("enemyDefinition('wolf').race"),'撃破数','0体']);
+ assert.ok(g.run("['wolf','goblin'].every(id=>!monsterCard(id).onclick&&monsterCard(id).tabIndex===undefined)"));
+ g.run("monsterCard('labyrinthlord').focus=()=>{};monsterCard('labyrinthlord').onclick()");
+ assert.equal(g.run("$('#librarydetailbody').children[0].children[1].children[0].textContent"),g.run("enemyDefinition('labyrinthlord').name")+' ★ 迷宮の主');
  console.log('PASS library: identified-only stat cells in the heading, abilities below the unknown name, guardian mark removed');
+}
+
+// Detail navigation uses the filtered order and opens only identified entries.
+{
+ const g=game();
+ g.run(`s.library.monsters={slime:{identified:true},wolf:{seen:true},rat:{identified:true},evileye:{identified:true}};
+  globalThis.location={hash:'#tab=monsters&floor=1'};
+  $('#libraryopen').onclick();
+  var opener=$('#librarybody').children.find(e=>e.attributes['data-library-entry']==='monster-slime');
+  opener.focus=()=>{document.activeElement=opener};
+  opener.onclick();
+  var detail=$('#librarydetaildialog'),prev=$('#librarydetailprev'),next=$('#librarydetailnext');
+  function detailCard(){return $('#librarydetailbody').children[0]}
+  detail.getBoundingClientRect=()=>({left:10,right:100,top:10,bottom:100});
+ `);
+ assert.equal(g.run('detail.open && document.activeElement===opener && prev.disabled && !next.disabled'),true);
+ assert.equal(g.run("detailCard().children[0].children[0].src"),'assets/monsters/slime.png');
+ assert.deepEqual(catalog(g,"detailCard().children[1].children"),catalog(g,"opener.children[1].children").map((child,i)=>i===0?{...child,tagName:'H2',id:'librarydetailtitle'}:child));
+ assert.deepEqual(catalog(g,"detailCard().children.find(e=>e.tagName==='DL').children.map(e=>e.textContent)"),['種族','不定形','出現階','1F','攻撃回数','1回','呪文抵抗（魔／僧）','0/0','経験値','6','撃破数','0体']);
+ g.run('prev.onclick();next.onclick();next.onclick()');
+ assert.equal(g.run("detailCard().children[0].children[0].src"),'assets/monsters/rat.png');
+ assert.equal(g.run('!prev.disabled && next.disabled'),true);
+ g.run('prev.onclick()');
+ assert.equal(g.run("detailCard().children[0].children[0].src"),'assets/monsters/slime.png');
+ g.run(`var inside={target:detail,clientX:50,clientY:50},outside={target:detail,clientX:5,clientY:5};
+  detail.onpointerdown(inside);detail.onclick(inside);
+  detail.onpointerdown(inside);detail.onclick(outside);
+ `);
+ assert.equal(g.run('detail.open'),true);
+ g.run('detail.onpointerdown(outside);detail.onclick(outside)');
+ assert.equal(g.run('detail.open'),false);
+ console.log('PASS library: complete monster detail, filtered previous/next, boundaries and backdrop dismissal');
 }
 
 g=party();g.run('enterDungeon()');g.drain();
@@ -304,9 +341,11 @@ console.log('PASS library: summoned units counted individually, idempotence and 
 const fs = require('node:fs');
 const html = fs.readFileSync('dist/index.html','utf8');
 assert.match(html,/<section id="library"/);
-assert.doesNotMatch(html,/id="library(?:detail)?dialog"/);
+const detailMarkup=html.match(/<dialog id="librarydetaildialog"[^>]*>([\s\S]*?)<\/dialog>/)?.[1];
+assert.ok(detailMarkup,'monster detail uses the dedicated dialog in index.html');
+assert.deepEqual([...detailMarkup.matchAll(/<button[^>]*>(.*?)<\/button>/g)].map(match=>match[1]),['&lt;','&gt;']);
 assert.doesNotMatch(fs.readFileSync('dist/library.js','utf8'),/innerHTML|insertAdjacentHTML|outerHTML/);
-console.log('PASS library: the dedicated screen shows inline details using text nodes');
+console.log('PASS library: the monster detail dialog has only the two navigation buttons and uses text nodes');
 
 // 080: stable level grouping and item kinds.
 {

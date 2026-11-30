@@ -94,8 +94,12 @@
   const dialogs=Array.from(doc.querySelectorAll('dialog[open]'));
   stack=stack.filter(d=>dialogs.includes(d));
   for(const d of dialogs)if(!stack.includes(d))stack.push(d);
-  if(stack.length){const d=stack[stack.length-1];return {id:d,kind:'dialog',roots:[d]};}
-  if(visible($('#library')))return {id:'library',kind:'library',roots:[$('#libraryback'),$('.library-top')]};
+  if(stack.length){
+   const d=stack[stack.length-1];
+   const roots=d.id==='librarydetaildialog'?[...d.querySelectorAll('button:not(:disabled)')]:[d];
+   return {id:d,kind:'dialog',roots};
+  }
+  if(visible($('#library')))return {id:'library',kind:'library',roots:[$('#libraryback'),$('.library-top'),$('#librarybody')]};
   if(typeof allyTargetPick!=='undefined'&&allyTargetPick){
    const candidates=keyboard&&allyTargetPick.keyboardCandidates?allyTargetPick.keyboardCandidates():allyTargetPick.candidates();
    const targets=[...doc.querySelectorAll('#party .targetable')];

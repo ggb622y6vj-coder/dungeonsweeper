@@ -11,6 +11,7 @@ function game(saved = null, random = Math.random) {
   const ctx = {
     crypto: require('node:crypto').webcrypto,
     structuredClone,
+    URLSearchParams,
     document: { addEventListener() {}, querySelector: key => { if (!elements.has(key)) elements.set(key, element()); return elements.get(key); }, querySelectorAll: () => [], createElement: element },
     localStorage: { getItem: () => storage, setItem: (key, value) => { storage = value; } },
     setTimeout: fn => { const id = ++nextTimer; timers.set(id, fn); return id; },

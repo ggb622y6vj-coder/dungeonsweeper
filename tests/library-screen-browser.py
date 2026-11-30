@@ -76,6 +76,7 @@ with sync_playwright() as p:
         assert slime.locator('h4').evaluate('e => e.firstChild.textContent') == facts['slime']['name']
         assert slime.locator('h4 + .library-subtext').inner_text() == facts['slime']['unknown']
         assert slime.locator('h4 > .library-monster-stats > .library-monster-stat > span:last-child').all_inner_texts() == ['1d6+3', '1d2+1', '1d4']
+        assert page.locator('#librarybody [data-status="known"] dl').count() == 0
         page.screenshot(path=str(OUT / f'monsters-{width}.png'))
 
         # Layout: two card columns on desktop, one on phones; no horizontal scroll.
@@ -83,7 +84,46 @@ with sync_playwright() as p:
         assert columns == (2 if width == 1280 else 1), columns
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
 
-        # Search sees only what is shown: hidden names find nothing, unknown names and races do.
+        detail = page.locator('#librarydetaildialog')
+        prev, next_monster = detail.locator('#librarydetailprev'), detail.locator('#librarydetailnext')
+        for unknown in (wolf, goblin):
+            assert unknown.get_attribute('tabindex') is None
+            unknown.click()
+            assert detail.is_hidden()
+        if width < 700:
+            slime.tap()
+        else:
+            slime.click()
+        assert detail.is_visible()
+        assert detail.locator('button').all_inner_texts() == ['<', '>']
+        assert prev.is_disabled() and next_monster.is_enabled()
+        assert prev.bounding_box()['x'] < detail.locator('#librarydetailbody').bounding_box()['x'] < next_monster.bounding_box()['x']
+        detail.locator('h2').click()
+        assert detail.is_visible()
+        next_monster.click()
+        assert detail.locator('h2').evaluate('e=>e.firstChild.textContent') == facts['succubus']['name']
+        assert prev.is_enabled() and next_monster.is_disabled()
+        prev.click()
+        assert detail.locator('h2').evaluate('e=>e.firstChild.textContent') == facts['slime']['name']
+        next_monster.click()
+        if width < 700:
+            page.touchscreen.tap(2, 2)
+        else:
+            page.mouse.click(2, 2)
+        assert detail.is_hidden() and page.locator('#library').is_visible()
+        assert slime.evaluate('e=>document.activeElement===e')
+
+        # Detail fields remain searchable, while undisclosed names and stats stay hidden.
+        show(page, 'monsters', q='経験値 撃破数 2体')
+        assert keys(page) == ['monster-slime']
+        slime.click()
+        assert prev.is_disabled() and next_monster.is_disabled()
+        page.keyboard.press('Escape')
+        assert detail.is_hidden() and slime.evaluate('e=>document.activeElement===e')
+        page.keyboard.press('Space')
+        assert detail.is_visible()
+        page.keyboard.press('Escape')
+        assert detail.is_hidden() and page.locator('#library').is_visible()
         show(page, 'monsters', q=facts['wolf']['name'])
         assert keys(page) == [] and page.locator('.library-empty').inner_text() == '該当する記録はありません。'
         assert page.locator('#librarycount').inner_text() == '0件 / 114件'
@@ -181,6 +221,6 @@ with sync_playwright() as p:
 
         assert not errors, errors
         print(f'PASS library screen Chromium {width}px: live catalog, concealed search, sprites, layout, '
-              'tab/filter restore, keyboard isolation, and focus on return')
+              'monster detail navigation/dismissal, tab/filter restore, keyboard isolation, and focus on return')
         context.close()
     browser.close()

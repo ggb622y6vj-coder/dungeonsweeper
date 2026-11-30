@@ -63,7 +63,7 @@ with sync_playwright() as p:
         assert sub.bounding_box()['y'] >= slime.locator('h4').bounding_box()['y'] + slime.locator('h4').bounding_box()['height'] - 1
         assert slime.locator('h4 > .library-monster-stats > .library-monster-stat').count() == 3
         assert float(sub.evaluate('e=>parseFloat(getComputedStyle(e).fontSize)')) < float(slime.locator('h4').evaluate('e=>parseFloat(getComputedStyle(e).fontSize)'))
-        assert '撃破数' in slime.inner_text() and '0体' in slime.inner_text()
+        assert slime.locator('dl').count() == 0
         page.screenshot(path=str(output / f'identified-{width}.png'))
         for key, kills in (('wolf', '0体'), ('rat', '3体')):
             e = entry(page, key)
@@ -77,10 +77,11 @@ with sync_playwright() as p:
         assert entry(page, 'goblin').locator('img').count() == 0 and entry(page, 'goblin').locator('dt').count() == 0
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), 'horizontal scroll'
         slime.click()
-        assert page.locator('#librarydetaildialog').count() == 0
-        detail = slime
+        detail = page.locator('#librarydetaildialog')
+        assert detail.is_visible()
         assert detail.locator('.library-subtext').inner_text() == sub.inner_text()
-        assert detail.locator('dt').count() > 1
+        assert detail.locator('dt').last.inner_text() == '撃破数'
+        assert detail.locator('dd').last.inner_text() == '0体'
         page.screenshot(path=str(output / f'detail-{width}.png'))
         assert not errors, errors
         print(f'PASS library-identify Chromium {width}px: spell reveal after flee, unknown-only entries, subtext, reload; no JS errors')

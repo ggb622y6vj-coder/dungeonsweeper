@@ -49,7 +49,13 @@ with sync_playwright() as p:
         guardian_heading = page.locator('[data-library-entry="monster-stone"] h4')
         assert guardian_heading.evaluate('e => e.firstChild.textContent') == '石の番人'
         assert '◆ 守護者' not in page.locator('#librarybody').inner_text()
-        assert '★ 迷宮の主' in page.locator('[data-library-entry="monster-labyrinthlord"] h4').inner_text()
+        detail = page.locator('#librarydetaildialog')
+        show(page, 'monsters', q='★ 迷宮の主')
+        lord = page.locator('[data-library-entry="monster-labyrinthlord"]')
+        assert '★ 迷宮の主' not in lord.locator('h4').inner_text()
+        lord.click()
+        assert '★ 迷宮の主' in detail.locator('h2').inner_text()
+        page.keyboard.press('Escape')
         for key, (race, floor, hp, dmg, xp) in CSV.items():
             show(page, 'monsters', floor=primary_floor(page, key))
             e = page.locator(f'[data-library-entry="monster-{key}"]')
@@ -57,14 +63,21 @@ with sync_playwright() as p:
             assert e.locator('h4').inner_text().startswith(page.evaluate(f"ENEMIES.find(d=>d.id==='{key}').name"))
             assert e.locator('.library-subtext').inner_text() == page.evaluate(f"ENEMIES.find(d=>d.id==='{key}').unknown")
             order = ORDER[:-2] + ['呪文Lv（魔／僧）', '詠唱率'] + ORDER[-2:] if key == 'evileye' else ORDER
-            assert e.locator('dt').all_inner_texts() == order, e.locator('dt').all_inner_texts()
-            fields = dict(zip(order, e.locator('dd').all_inner_texts()))
+            assert e.locator('dl').count() == 0
+            e.click()
+            assert detail.locator('dt').all_inner_texts() == order
+            fields = dict(zip(order, detail.locator('dd').all_inner_texts()))
             assert tuple(fields[label] for label in ('種族', '出現階', '経験値')) == (race, floor, xp), fields
             stats = e.locator('h4 > .library-monster-stats > .library-monster-stat')
             assert stats.locator('.library-monster-stat-label').all_inner_texts() == ['HP', '集団数', '攻撃力']
             values = stats.locator('span:last-child').all_inner_texts()
             assert values[0] == hp and values[2] == dmg, values
             assert fields['撃破数'] == {'rat': '3体', 'evileye': '1体', 'daidaraboti': '2体'}[key]
+            if key == 'evileye':
+                assert fields['詠唱率'] == '40%' and fields['呪文Lv（魔／僧）'] == '1／0'
+            assert detail.locator('dt, dd').evaluate_all('es=>es.every(e=>e.scrollWidth<=e.clientWidth+1)')
+            page.keyboard.press('Escape')
+            assert detail.is_hidden()
             box = e.bounding_box()
             assert box['x'] >= 0 and box['x'] + box['width'] <= width
             page.screenshot(path=str(output / f'{key}-{width}.png'))
@@ -74,17 +87,11 @@ with sync_playwright() as p:
             select(key)
             return page.locator(f'[data-library-entry="monster-{key}"] h4 + .library-subtext + .library-monster-abilities > .ailment-tag')
         assert [t.inner_text() for t in tags('evileye').all()] == ['麻痺', '石化', '後衛攻撃']
-        evileye = page.locator('[data-library-entry="monster-evileye"]')
         assert [t.inner_text() for t in tags('evileye').all()].count('麻痺') == 1
-        assert '40%' in evileye.inner_text() and '1／0' in evileye.inner_text()
         expected_count = page.evaluate('''ENEMIES.filter(d=>d.floors.includes(8)
           && (s.library.monsters[d.id]?.identified || d.floors[0]===8)).length''')
         assert page.locator('#librarybody .library-entry').count() == expected_count
-        for entry in page.locator('#librarybody .library-entry').all():
-            rate = entry.locator('dt', has_text='詠唱率')
-            assert entry.inner_text().count('%') == rate.count()
-            if rate.count():
-                assert rate.locator('xpath=following-sibling::dd[1]').inner_text().endswith('%')
+        assert '%' not in page.locator('#librarybody').inner_text()
         assert page.locator('.library-chance').count() == 0
         assert [t.inner_text() for t in tags('daidaraboti').all()] == ['麻痺', '後衛攻撃', '炎半減', '氷半減']
         fire_resist = tags('daidaraboti').nth(2).evaluate(STYLE)
@@ -119,9 +126,9 @@ with sync_playwright() as p:
         assert page.evaluate("[...document.querySelectorAll('#librarybody dd')].every(e=>e.scrollWidth<=e.clientWidth+1)")
         select('daidaraboti')
         page.locator('[data-library-entry="monster-daidaraboti"]').click()
-        assert page.locator('#librarydetaildialog').count() == 0
-        assert page.locator('[data-library-entry="monster-daidaraboti"] dt').all_inner_texts() == ORDER
-        assert page.locator('[data-library-entry="monster-daidaraboti"] .ailment-tag').count() == 4
+        assert detail.is_visible()
+        assert detail.locator('dt').all_inner_texts() == ORDER
+        assert detail.locator('.ailment-tag').count() == 4
         page.screenshot(path=str(output / f'detail-{width}.png'))
         assert not errors, errors
         print(f'PASS library-fields Chromium {width}px: order, nF, CSV values, tags/colours, wrap, legacy firstFloor; no JS errors')

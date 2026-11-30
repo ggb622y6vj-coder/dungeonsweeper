@@ -91,10 +91,13 @@ with sync_playwright() as p:
             entry = page.locator(f'[data-library-entry="monster-{key}"]')
             entry.scroll_into_view_if_needed()
             assert entry.is_visible()
-            fields = dict(zip(entry.locator('dt').all_inner_texts(), entry.locator('dd').all_inner_texts()))
+            entry.click()
+            detail = page.locator('#librarydetaildialog')
+            fields = dict(zip(detail.locator('dt').all_inner_texts(), detail.locator('dd').all_inner_texts()))
             assert fields['呪文Lv（魔／僧）'] == levels and fields['詠唱率'] == f'{chance}%', fields
             no_overflow(page)
             page.screenshot(path=str(output / f'montino-library-{floor}F-{width}.png'))
+            page.keyboard.press('Escape')
         back_to_town(page)
 
         page.locator('#entrance').click()

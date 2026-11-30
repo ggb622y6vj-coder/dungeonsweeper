@@ -155,6 +155,11 @@ function libraryUI() {
 
   const view = {};
   let catalog, previousHash;
+  let detailEntries = [], detailIndex = -1;
+  const detailDialog = $('#librarydetaildialog');
+  const detailBody = $('#librarydetailbody');
+  const detailPrev = $('#librarydetailprev');
+  const detailNext = $('#librarydetailnext');
   const filterOptions = {
     floor: libraryMonsterFloors().map(f => [String(f), `${f}F`]),
     race: [...new Set(ENEMIES.map(d => d.race))].map(r => [r, r]),
@@ -195,16 +200,25 @@ function libraryUI() {
     return box;
   }
 
-  // Sprite, then the title block, then the facts list as a direct child (as in the old dialog).
-  function card(entry) {
+  const hasMonsterDetail = entry => entry.category === 'monsters' && entry.status === 'known';
+
+  function card(entry, detail = false) {
+    const opensDetail = !detail && hasMonsterDetail(entry);
     const el = document.createElement('article');
     el.className = 'library-entry';
     el.setAttribute('data-status', entry.status);
-    if (entry.key) el.setAttribute('data-library-entry', entry.key);
+    if (entry.key && !detail) el.setAttribute('data-library-entry', entry.key);
+    if (opensDetail) {
+      el.tabIndex = 0;
+      el.setAttribute('role', 'button');
+      el.setAttribute('aria-haspopup', 'dialog');
+      el.onclick = () => openDetail(entry, el);
+    }
     if (entry.category === 'monsters') el.append(sprite(entry));
     const title = document.createElement('div');
     title.className = 'library-title';
-    const heading = libraryElement('h4', entry.name + (entry.mark ? ' ' + entry.mark : ''));
+    const heading = libraryElement(detail ? 'h2' : 'h4', entry.name + (detail && entry.mark ? ' ' + entry.mark : ''));
+    if (detail) heading.id = 'librarydetailtitle';
     if (entry.stats?.length) {
       const stats = document.createElement('span');
       stats.className = 'library-monster-stats';
@@ -238,13 +252,54 @@ function libraryUI() {
       }
     }
     el.append(title);
-    if (entry.facts.length) {
+    if (!opensDetail && entry.facts.length) {
       const list = document.createElement('dl');
       for (const [label, value] of entry.facts) list.append(libraryElement('dt', label), libraryElement('dd', value));
       el.append(list);
     }
     return el;
   }
+
+  function renderDetail(index) {
+    detailIndex = index;
+    detailBody.replaceChildren(card(detailEntries[index], true));
+    const focused = document.activeElement;
+    detailPrev.disabled = index === 0;
+    detailNext.disabled = index === detailEntries.length - 1;
+    if (focused === detailPrev && detailPrev.disabled) detailNext.focus();
+    if (focused === detailNext && detailNext.disabled) detailPrev.focus();
+    detailDialog.scrollTop = 0;
+  }
+
+  function openDetail(entry, opener) {
+    const index = detailEntries.indexOf(entry);
+    if (!libraryOpen || detailDialog.open || index < 0) return;
+    renderDetail(index);
+    // The browser and KeyNav both capture focus when the dialog opens.
+    opener.focus({ preventScroll: true });
+    detailDialog.showModal();
+  }
+
+  detailPrev.onclick = () => {
+    if (detailDialog.open && !detailPrev.disabled) renderDetail(detailIndex - 1);
+  };
+  detailNext.onclick = () => {
+    if (detailDialog.open && !detailNext.disabled) renderDetail(detailIndex + 1);
+  };
+  function outsideDetail(e) {
+    if (e.target !== detailDialog) return false;
+    const { left, right, top, bottom } = detailDialog.getBoundingClientRect();
+    return e.clientX < left || e.clientX >= right || e.clientY < top || e.clientY >= bottom;
+  }
+  let pointerStartedOutside = false;
+  detailDialog.onpointerdown = e => { pointerStartedOutside = outsideDetail(e); };
+  detailDialog.onclick = e => {
+    if (pointerStartedOutside && outsideDetail(e)) detailDialog.close();
+    pointerStartedOutside = false;
+  };
+  detailDialog.addEventListener('close', () => {
+    if (!detailDialog.open) detailBody.replaceChildren();
+  });
 
   function renderLibrary() {
     for (const key of CATEGORIES) {
@@ -267,6 +322,7 @@ function libraryUI() {
     if (search.value !== view.q) search.value = view.q;
     const filters = Object.fromEntries(['q', ...activeFilters].map(key => [key, view[key]]));
     const shown = librarySelect(catalog[view.tab], filters);
+    detailEntries = shown.filter(hasMonsterDetail);
     const body = $('#librarybody');
     body.setAttribute('aria-labelledby', 'librarytab-' + view.tab);
     body.setAttribute('data-category', view.tab);

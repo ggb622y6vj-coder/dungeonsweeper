@@ -35,9 +35,12 @@ with sync_playwright() as p:
             e = page.locator(f'[data-library-entry="monster-{key}"]')
             e.scroll_into_view_if_needed()
             assert e.locator('h4').inner_text().startswith(name)
-            assert floor in e.locator('dd').all_inner_texts(), e.locator('dd').all_inner_texts()
             box = e.bounding_box()
             assert box and box['x'] >= 0 and box['x'] + box['width'] <= width + 1, (width, box)
+            e.click()
+            fields = page.locator('#librarydetaildialog dd').all_inner_texts()
+            assert floor in fields, fields
+            page.keyboard.press('Escape')
         assert '炎半減' in page.locator('[data-library-entry="monster-kashadokuro"]').inner_text()
         assert page.evaluate('document.documentElement.scrollWidth') <= width
         assert not errors, errors

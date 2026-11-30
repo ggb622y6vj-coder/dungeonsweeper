@@ -114,7 +114,7 @@ with sync_playwright() as p:
   stats=page.locator('#librarybody .library-entry').first.locator('h4 > .library-monster-stats')
   assert stats.locator('.library-monster-stat > span:last-child').all_inner_texts()==['1d6+3','1d2+1','1d4']
   assert '初撃破階' not in page.locator('#librarybody .library-entry').first.inner_text()
-  assert page.locator('#librarybody dl').count()==1
+  assert page.locator('#librarybody dl').count()==0
   page.screenshot(path=f'/tmp/library-monsters-{width}.png')
   for kind, name in [('head','鉄兜'),('body','板金鎧'),('medicine','傷薬')]:
     show(page,'items',kind=kind)

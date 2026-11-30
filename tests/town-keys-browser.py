@@ -29,7 +29,7 @@ def fixture():
     s.members[3].status='ash';s.hp[3]=0;
     s.members[4].status='stone';s.hp[4]=7;
     s.gold=10000;
-    s.library.monsters=Object.fromEntries(ENEMIES.map(d=>[d.id,{count:1,firstFloor:d.floor}]));
+    s.library.monsters=Object.fromEntries(ENEMIES.map(d=>[d.id,{count:1,identified:true}]));
     s.library.items=Object.fromEntries([...WEAPONS,...MEDICINES].map(w=>[w.id,true]));save()`);
     process.stdout.write(g.run("localStorage.getItem('ash-v1')"));
     """
@@ -247,8 +247,8 @@ with sync_playwright() as p:
             assert page.locator('#shopdialog').evaluate('(e)=>e.scrollTop>0')
         escape(page, '#shopdialog', '#town')
 
-        # The library screen: A/D and Q/E cycle the tabs, every entry is listed,
-        # entries are not focusable, / reaches the search box and Esc returns to town.
+        # The library screen: A/D and Q/E cycle the tabs, only identified monsters
+        # can be opened, / reaches the search box, and Esc returns to town.
         choose(page, '#libraryopen')
         page.locator('#library').wait_for(state='visible')
         assert page.locator('#town').is_hidden()
@@ -265,14 +265,30 @@ with sync_playwright() as p:
         for index, (tab, total) in enumerate(zip(tabs, totals)):
             assert page.locator('#librarytab-'+tab).get_attribute('aria-selected') == 'true'
             assert page.locator('#librarybody .library-entry').count() == total
-            assert page.locator('#librarybody [tabindex], #librarybody button, #librarybody a').count() == 0
             last = '#librarybody .library-entry:last-child'
             title = page.locator(last+' h4').inner_text()
-            before = page.locator(last).inner_text()
-            page.locator(last).click()
-            assert page.locator('#librarydetaildialog').count() == 0
-            assert page.locator(last).inner_text() == before
-            assert page.locator(last+' dl').count() == (0 if title == '？？？' else 1)
+            focusables = page.locator('#librarybody [tabindex], #librarybody button, #librarybody a')
+            assert focusables.count() == (total if tab == 'monsters' else 0)
+            if tab == 'monsters':
+                assert page.locator('#librarybody dl').count() == 0
+                first = '#librarybody [data-library-entry="monster-slime"]'
+                page.keyboard.press('ArrowDown')
+                ring(page, first)
+                page.keyboard.press('Enter')
+                assert page.locator('#librarydetaildialog').is_visible()
+                assert focused(page, '#librarydetailnext')
+                assert page.locator('#librarydetailtitle').inner_text().startswith('スライム')
+                page.keyboard.press('Space')
+                assert not page.locator('#librarydetailtitle').inner_text().startswith('スライム')
+                page.keyboard.press('ArrowLeft')
+                assert focused(page, '#librarydetailprev')
+                page.keyboard.press('Enter')
+                assert page.locator('#librarydetailtitle').inner_text().startswith('スライム')
+                page.keyboard.press('Escape')
+                assert page.locator('#librarydetaildialog').is_hidden()
+                assert focused(page, first)
+            else:
+                assert page.locator(last+' dl').count() == (0 if title == '？？？' else 1)
             if tab == 'spells':
                 names = page.locator('#librarybody .library-entry h4').all_inner_texts()
                 hidden = [n for n in names if n == '？？？']

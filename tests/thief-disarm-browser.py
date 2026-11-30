@@ -41,7 +41,7 @@ with sync_playwright() as p:
         open_library(page)
         show(page, 'spells')
         page.locator('#librarybody .library-entry').first.click()
-        assert page.locator('#librarydetaildialog').count() == 0
+        assert page.locator('#librarydetaildialog').is_hidden()
         assert page.locator('#librarybody .library-entry').first.locator('dt').all_text_contents()==['消費MP','使用場所','効果']
         page.screenshot(path=str(out/f'spell-{width}.png'))
         assert not errors,errors

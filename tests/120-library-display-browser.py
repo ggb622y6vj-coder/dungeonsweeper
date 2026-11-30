@@ -5,7 +5,7 @@ import os
 import sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-from library_screen import open_library, show
+from library_screen import open_library
 
 url = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8000/'
 chrome_path = os.environ.get('CHROME_PATH') or next((p for p in (
@@ -15,18 +15,19 @@ chrome_path = os.environ.get('CHROME_PATH') or next((p for p in (
 output = Path(os.environ.get('LIBRARY_DISPLAY_SCREENSHOT_DIR', '/tmp/120-library-display-browser'))
 output.mkdir(parents=True, exist_ok=True)
 
-MONSTER_DETAILS = '''lists => lists.map(list => {
+MONSTER_DETAILS = r'''entry => {
+    const list = entry.querySelector('dl');
     const cells = [...list.children];
     const fields = Object.fromEntries(cells.filter(cell => cell.tagName === 'DT')
         .map(label => [label.textContent, label.nextElementSibling.textContent]));
     const boxes = cells.map(cell => cell.getBoundingClientRect());
     const overlap = boxes.some((a, i) => boxes.slice(i + 1).some(b =>
         a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom));
-    const stats = list.parentElement.querySelector('h4 > .library-monster-stats');
+    const stats = entry.querySelector('h2 > .library-monster-stats');
     const statCells = [...(stats?.children || [])];
     const statBoxes = statCells.map(cell => cell.getBoundingClientRect());
     return {
-        id: list.parentElement.dataset.libraryEntry.slice('monster-'.length),
+        id: entry.querySelector('img').getAttribute('src').split('/').at(-1).replace(/\.png$/, ''),
         stats: statCells.map(cell => [...cell.children].map(part => part.textContent)),
         statLayout: statCells.length === 3 && stats.offsetWidth < stats.parentElement.clientWidth &&
             stats.getBoundingClientRect().right <= stats.parentElement.getBoundingClientRect().right + 1 &&
@@ -43,7 +44,7 @@ MONSTER_DETAILS = '''lists => lists.map(list => {
         overlap,
         overflow: cells.some(cell => cell.scrollWidth > cell.clientWidth + 1),
     };
-})'''
+}'''
 
 with sync_playwright() as p:
     options = {'headless': True, 'args': ['--no-sandbox']}
@@ -74,24 +75,31 @@ with sync_playwright() as p:
         # Every monster is on the same screen, grouped under nF headings in primary-floor order.
         headings = page.locator('#librarybody h3').all_inner_texts()
         assert headings == [f'{f}F' for f in sorted({d['floor'] for d in expected})], headings
-        for floor in sorted({d['floor'] for d in expected}):
-            page.locator('#libraryfilter-floor').select_option(str(floor))
-            details = page.locator('#librarybody .library-entry dl').evaluate_all(MONSTER_DETAILS)
-            monsters = [d for d in expected if d['floor'] == floor]
-            # Identified monsters are also listed on the later floors they appear on, under their own floor.
-            primary = {d['id']: d['floor'] for d in expected}
-            assert [e['id'] for e in details if primary[e['id']] == floor] == [d['id'] for d in monsters], (floor, details)
-            by_id = {entry['id']: entry for entry in details}
-            for monster in monsters:
-                entry = by_id[monster['id']]
-                assert (entry['stats'], entry['resist']) == (monster['stats'], monster['resist']), entry
-                assert entry['statLayout'], (width, entry)
-                assert not entry['extraFields'], entry
-                assert entry['tracks'] == 4 and not entry['overlap'] and not entry['overflow'], (width, entry)
-                if entry['id'] == 'slime':
-                    assert (entry['stats'], entry['resist']) == ([['HP', '1d6+3'], ['集団数', '1d2+1'], ['攻撃力', '1d4']], '0/0')
-            if floor == 1:
-                page.screenshot(path=str(output / f'library-{width}.png'))
+        expected.sort(key=lambda d: d['floor'])
+        cards = page.locator('#librarybody .library-entry')
+        assert cards.evaluate_all("es => es.map(e => e.dataset.libraryEntry)") == ['monster-' + d['id'] for d in expected]
+        assert cards.locator('dl').count() == 0
+        stats = cards.locator('h4 > .library-monster-stats').evaluate_all('''es => es.map(row =>
+            [...row.children].map(cell => [...cell.children].map(part => part.textContent)))''')
+        assert stats == [d['stats'] for d in expected]
+        page.screenshot(path=str(output / f'library-{width}.png'))
+
+        cards.first.click()
+        detail = page.locator('#librarydetailbody .library-entry')
+        next_monster = page.locator('#librarydetailnext')
+        for i, monster in enumerate(expected):
+            entry = detail.evaluate(MONSTER_DETAILS)
+            for field in ('id', 'stats', 'resist'):
+                assert entry[field] == monster[field], (width, entry, monster)
+            assert entry['statLayout'], (width, entry)
+            assert not entry['extraFields'], entry
+            assert entry['tracks'] == (4 if width == 1280 else 2) and not entry['overlap'] and not entry['overflow'], (width, entry)
+            if entry['id'] == 'slime':
+                assert (entry['stats'], entry['resist']) == ([['HP', '1d6+3'], ['集団数', '1d2+1'], ['攻撃力', '1d4']], '0/0')
+            if i < len(expected) - 1:
+                next_monster.click()
+        assert next_monster.is_disabled()
+        page.keyboard.press('Escape')
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), 'horizontal scroll'
 
         page.locator('#librarytab-items').click()
