@@ -17,7 +17,6 @@ g.run(`var beforeOpen=localStorage.getItem('ash-v1');
  $('#libraryopen').onclick();`);
 assert.equal(g.run('s.area'),'town');
 assert.equal(g.run("$('#town').hidden&&$('#statsopen').hidden&&$('#emptyparty').hidden&&!$('#library').hidden"),true);
-assert.match(g.run("$('#libraryprogress').textContent"),/^モンスター 1\/114/);
 assert.equal(g.run("$('#librarybody').children.some(card=>card.attributes['data-library-entry']==='monster-slime')"),true);
 assert.equal(g.run("localStorage.getItem('ash-v1')"),g.run('beforeOpen'),'opening does not save');
 g.run('render()');
@@ -26,8 +25,7 @@ g.run(`var beforeClose=localStorage.getItem('ash-v1');$('#libraryback').onclick(
 assert.equal(g.run("!$('#town').hidden&&!$('#statsopen').hidden&&!$('#emptyparty').hidden&&$('#library').hidden"),true);
 assert.equal(g.run("localStorage.getItem('ash-v1')"),g.run('beforeClose'),'closing does not save');
 g.run("s.library.monsters={};$('#libraryopen').onclick()");
-assert.match(g.run("$('#libraryprogress').textContent"),/^モンスター 0\/114/,'reopening rebuilds the catalog from live state');
-assert.equal(g.run('libraryProgressText(libraryCatalog().progress)'),'モンスター 0/114 · アイテム 0/87 · 薬 0/5 · 呪文 0/45');
+assert.equal(g.run("$('#librarybody').children.find(card=>card.attributes['data-library-entry']==='monster-slime').attributes['data-status']"),'unknown','reopening rebuilds the catalog from live state');
 g=party();
 assert.equal(g.run('Object.keys(s.library.items).length'),0,'starter equipment is not acquired loot');
 for(const format of ['rosterSaveState()','s']){
@@ -100,8 +98,7 @@ assert.equal(g.run("$('#library').hidden"),true,'library is town-only');
 g.run('enterTown();log("待機中");');g.run("$('#libraryopen').onclick()");
 assert.equal(g.run("$('#library').hidden"),true,'library cannot expose future log results');
 g.drain();
-assert.deepEqual(JSON.parse(g.run("JSON.stringify(libraryMonsterDetails(enemyDefinition('slime'),{count:2,firstFloor:1}).map(([k,v])=>[k,typeof v==='string'?v:[...v.children].map(x=>x.textContent).join(' ')]))")),[['種族','不定形'],['出現階','1F'],['集団数','1d2+1'],['HP','1d6+3'],['物理ダメージ','1d4'],['攻撃回数','1回'],['呪文抵抗（魔／僧）','0/0'],['特殊能力','なし'],['経験値','6'],['撃破数','2体']]);
-assert.equal(g.run("libraryMonsterDetails(ENEMIES.find(d=>d.name==='邪眼'),{count:1,firstFloor:8}).find(([label])=>label==='特殊能力')[1].children.map(x=>x.className).join(' ')").includes('ailment-paralysis'),true);
+assert.deepEqual(JSON.parse(g.run("JSON.stringify(libraryMonsterFacts(enemyDefinition('slime'),{count:2,firstFloor:1}))")),[['種族','不定形'],['出現階','1F'],['攻撃回数','1回'],['呪文抵抗（魔／僧）','0/0'],['経験値','6'],['撃破数','2体']]);
 assert.match(g.run("JSON.stringify(libraryItemDetails(weapon('holysword')))"),/4d8\+5.*hitBonus \+3.*2回.*6000.*迷宮限定/);
 assert.match(g.run("JSON.stringify(libraryItemDetails(weapon('plate')))"),/AC −5/);
 assert.match(g.run("JSON.stringify(libraryItemDetails(weapon('healingPotion')))"),/1d8.*購入価格なし.*迷宮限定/);
@@ -114,24 +111,23 @@ console.log('PASS library: town/idle guards and source-backed monster/item detai
 const catalog=(g,expr)=>JSON.parse(g.run(`JSON.stringify(${expr})`));
 let monsters=catalog(g,'libraryCatalog().monsters');
 assert.equal(monsters.length,114);
-assert.ok(monsters.every(e=>e.status==='unknown'&&e.name==='？？？'&&!e.facts.length&&!e.sprite&&!e.race&&!e.subtext&&!e.mark&&e.search==='???'),'undiscovered monsters reveal nothing');
+assert.ok(monsters.every(e=>e.status==='unknown'&&e.name==='？？？'&&!e.stats.length&&!e.tags.length&&!e.facts.length&&!e.sprite&&!e.race&&!e.subtext&&!e.mark&&e.search==='???'),'undiscovered monsters reveal nothing');
 g.run(`s.library.monsters=Object.fromEntries(ENEMIES.map(d=>[d.id,{identified:true,count:1,firstFloor:d.floor}]));
  s.library.items=Object.fromEntries([...WEAPONS,...MEDICINES].map(w=>[w.id,true]));`);
 monsters=catalog(g,'libraryCatalog().monsters');
-assert.match(g.run('libraryProgressText(libraryCatalog().progress)'),/^モンスター 114\/114 · アイテム 87\/87 · 薬 5\/5 · 呪文 \d+\/45$/);
 const byFloor=catalog(g,'[...ENEMIES].sort((a,b)=>a.floors[0]-b.floors[0]).map(d=>d.id)');
 assert.deepEqual(monsters.map(e=>e.key),byFloor.map(id=>'monster-'+id),'grouped by primary floor in data order');
 assert.deepEqual(monsters.map(e=>e.groupLabel),catalog(g,'[...ENEMIES].sort((a,b)=>a.floors[0]-b.floors[0]).map(d=>d.floors[0]+"F")'));
 assert.equal(monsters.filter(e=>e.mark==='◆ 守護者').length,9);
 assert.equal(monsters.filter(e=>e.mark==='★ 迷宮の主').length,1);
 const slime=monsters.find(e=>e.key==='monster-slime');
-assert.equal(slime.name,'スライム');assert.equal(slime.facts.length,10);
+assert.equal(slime.name,'スライム');assert.equal(slime.facts.length,6);
 assert.equal(slime.facts.some(([k])=>k==='初撃破階'),false);
 assert.equal(slime.sprite,'assets/monsters/slime.png','identified monsters use their own sprite');
 assert.equal(g.run('ENEMIES.length'),114);
-assert.deepEqual(JSON.parse(g.run("JSON.stringify(ENEMIES.filter(d=>/\\d+%/.test(JSON.stringify(libraryMonsterDetails(d,{count:1,firstFloor:1}).filter(([k])=>k!=='詠唱率').map(([k,v])=>typeof v==='string'?v:v.textContent)))).map(d=>d.id))")),[],'only casting rate may contain a percentage');
+assert.ok(monsters.every(e=>!/\d+%/.test(e.search.replace(/詠唱率 \d+%/g,''))),'only casting rate may contain a percentage');
 for(const d of JSON.parse(g.run('JSON.stringify(ENEMIES)'))){
- const fields=JSON.parse(g.run(`JSON.stringify(libraryMonsterDetails(enemyDefinition('${d.id}'),{count:1}).filter(([k])=>k==='呪文Lv（魔／僧）'||k==='詠唱率'))`));
+ const fields=monsters.find(e=>e.key==='monster-'+d.id).facts.filter(([k])=>k==='呪文Lv（魔／僧）'||k==='詠唱率');
  const expected=d.mageSpellLevel||d.priestSpellLevel?[
   ['呪文Lv（魔／僧）',`${d.mageSpellLevel}／${d.priestSpellLevel}`],['詠唱率',Math.round(d.spell*100)+'%']
  ]:[];
@@ -147,10 +143,11 @@ console.log('PASS library: complete catalog, floor order, guardian/lord marks, o
 // Seen-but-unidentified monsters show the unknown name and race sprite; search and filters see only that.
 {
  const g=game();
- g.run("s.library.monsters={wolf:{seen:true,count:2},slime:{identified:true,count:1}};s.library.monsterIdentifyVersion=1;var wolf=enemyDefinition('wolf');var multi=ENEMIES.find(d=>d.floors.length>1&&d.id!=='wolf')");
+ g.run("s.library.monsters={wolf:{seen:true,count:2},slime:{identified:true,count:1},dynamotuboro:{seen:true}};s.library.monsterIdentifyVersion=1;var wolf=enemyDefinition('wolf');var multi=ENEMIES.find(d=>d.floors.length>1&&d.id!=='wolf')");
  const all=catalog(g,'libraryCatalog().monsters'),wolf=all.find(e=>e.key==='monster-wolf'),d=catalog(g,'wolf');
  assert.equal(wolf.status,'seen');assert.equal(wolf.name,d.unknown);assert.equal(wolf.race,d.race);
  assert.deepEqual(wolf.facts,[['種族',d.race],['撃破数','2体']]);
+ assert.deepEqual(wolf.stats,[['HP','2d5+3'],['集団数','1d2+1'],['攻撃力','1d6+2']]);
  assert.equal(wolf.sprite,g.run("monsterSpritePath('wolf',false)"));
  assert.match(wolf.sprite,/^assets\/monsters\/unknown\//,'race sprite until identified');
  assert.ok(!wolf.search.includes(g.run("libraryNormalize(wolf.name)")),'the true name is not searchable');
@@ -160,10 +157,18 @@ console.log('PASS library: complete catalog, floor order, guardian/lord marks, o
  assert.deepEqual(pick('monsters',{q:'すらいむ'}),['monster-slime'],'kana-insensitive');
  assert.deepEqual(pick('monsters',{q:'ｽﾗｲﾑ 1f'}),['monster-slime'],'half-width and several terms');
  assert.deepEqual(pick('monsters',{q:'スライム 獣'}),[],'all terms must match');
+ assert.deepEqual(pick('monsters',{q:'HP 2d5+3 集団数 1d2+1 攻撃力 1d6+2'}),['monster-wolf']);
+ assert.deepEqual(pick('monsters',{q:'HP 1d6+3 集団数 1d2+1 攻撃力 1d4'}),['monster-slime']);
+ assert.deepEqual(pick('monsters',{q:'HP',status:'unknown'}),[]);
+ assert.deepEqual(pick('monsters',{q:'攻撃力 2d10+5'}),['monster-dynamotuboro']);
+ assert.deepEqual(pick('monsters',{q:'物理ダメージ'}),[]);
+ assert.deepEqual(pick('monsters',{q:'麻痺のブレス'}),[]);
+ g.run("s.library.monsters.dynamotuboro.identified=true");
+ assert.deepEqual(pick('monsters',{q:'攻撃力 2d10+5 麻痺のブレス'}),['monster-dynamotuboro']);
  assert.ok(pick('monsters',{race:d.race}).includes('monster-wolf'));
- assert.ok(pick('monsters',{race:d.race}).every(k=>['monster-wolf','monster-slime'].includes(k)),'race filter ignores undiscovered monsters');
+ assert.ok(pick('monsters',{race:d.race}).every(k=>['monster-wolf','monster-slime','monster-dynamotuboro'].includes(k)),'race filter ignores undiscovered monsters');
  assert.deepEqual(pick('monsters',{status:'seen'}),['monster-wolf']);
- assert.equal(pick('monsters',{status:'unknown'}).length,112);
+ assert.equal(pick('monsters',{status:'unknown'}).length,111);
  // Unknown entries filter only by their primary floor; identified ones by every floor they appear on.
  const later=g.run('multi.floors[1]'),id=g.run('multi.id');
  assert.equal(pick('monsters',{floor:later}).includes('monster-'+id),false);
@@ -175,6 +180,39 @@ console.log('PASS library: complete catalog, floor order, guardian/lord marks, o
  assert.deepEqual(pick('items',{cls:0,kind:'weapon'}),['item-sword']);
  assert.deepEqual(pick('items',{kind:'medicine',status:'known'}),['item-healingPotion']);
  console.log('PASS library: race sprites before identification; search and filters only see what each entry shows');
+}
+
+// Rendered stats sit immediately below the heading; ability tags live inside it.
+{
+ const g=game();
+ g.run(`s.library.monsters = {
+  slime:{identified:true},wolf:{seen:true},evileye:{identified:true},kashadokuro:{identified:true},
+  watcher:{identified:true},reaper:{identified:true}
+ };
+ $('#libraryopen').onclick();
+ function monsterCard(id){
+  return $('#librarybody').children.find(card=>card.attributes['data-library-entry']==='monster-'+id);
+ }`);
+ const title=id=>catalog(g,`monsterCard('${id}').children.find(e=>e.className==='library-title').children`);
+ for(const [id,stats] of [
+  ['slime',['HP 1d6+3','集団数 1d2+1','攻撃力 1d4']],
+  ['wolf',['HP 2d5+3','集団数 1d2+1','攻撃力 1d6+2']]
+ ]){
+  const [heading,summary]=title(id);
+  assert.equal(heading.tagName,'H4');
+  assert.deepEqual(heading.children,[]);
+  assert.equal(summary.className,'library-monster-stats');
+  assert.deepEqual(summary.children.map(e=>e.textContent),stats);
+ }
+ assert.deepEqual(title('goblin').map(e=>e.tagName),['H4']);
+ const tags=id=>title(id)[0].children.map(e=>[e.textContent,e.className]);
+ assert.deepEqual(tags('evileye'),[['麻痺','ailment-tag ailment-paralysis'],['石化','ailment-tag ailment-stone'],['後衛攻撃','ailment-tag ailment-other']]);
+ assert.deepEqual(tags('kashadokuro'),[['炎のブレス','ailment-tag ailment-fire'],['炎半減','ailment-tag ailment-fire']]);
+ assert.deepEqual(tags('watcher')[0],['氷のブレス','ailment-tag ailment-ice']);
+ assert.ok(tags('reaper').some(([label,cls])=>label==='即死'&&cls==='ailment-tag ailment-dead'));
+ assert.ok(tags('reaper').some(([label,cls])=>label==='毒無効'&&cls==='ailment-tag ailment-poison'));
+ assert.ok(g.run("monsterCard('evileye').children.find(e=>e.tagName==='DL').children.every(e=>!['HP','集団数','攻撃力','特殊能力'].includes(e.textContent))"));
+ console.log('PASS library: stats below the heading and coloured ability tags inside it');
 }
 
 g=party();g.run('enterDungeon()');g.drain();

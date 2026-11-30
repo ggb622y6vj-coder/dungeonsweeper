@@ -37,7 +37,6 @@ with sync_playwright() as p:
         page.evaluate('''s.library.monsters=Object.fromEntries(ENEMIES.map(e=>[e.id,{count:1,firstFloor:e.floor,identified:true}]));
           delete s.library.monsterIdentifyVersion;save();render();''')
         open_library(page)
-        assert page.locator('#libraryprogress').inner_text().startswith('モンスター 114/114'), page.locator('#libraryprogress').inner_text()
         for r in monsters:
             floor = page.evaluate('(id)=>ENEMIES.find(d=>d.id===id).floors[0]', r['userDefined:ID'])
             show(page, 'monsters', floor=floor)

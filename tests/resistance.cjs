@@ -25,9 +25,10 @@ if(cast('dalto')!==8)throw Error('fire-only monster must take full dalto damage'
 s.enemy.units[0].id='kashadokuro';
 Math.random=()=>.5;
 if(cast('halito')!==2)throw Error('kashadokuro must halve fire damage');
-const detail=libraryMonsterDetails(injected,{count:1,firstFloor:1});
-if(!detail.find(([label])=>label==='特殊能力')[1].children.some(e=>e.textContent==='炎半減')||!detail.find(([label])=>label==='特殊能力')[1].children.some(e=>e.textContent==='氷半減'))throw Error('library must show both resistances as tags');
 `);
+const tags=JSON.parse(g.run('JSON.stringify(libraryMonsterAbilities(injected))'));
+assert.ok(tags.some(({label,kind})=>label==='炎半減'&&kind==='fire'));
+assert.ok(tags.some(({label,kind})=>label==='氷半減'&&kind==='ice'));
 assert.equal(g.run("spellResistance(magic('dalto'))"),'氷半減');
 assert.equal(g.run("enemyDefinition('kashadokuro').resistance"),'炎半減');
 console.log('PASS fire/ice half resistance, floor rounding, tiltowait exclusion, firefly ice damage and library display');

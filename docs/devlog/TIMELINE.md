@@ -187,3 +187,4 @@
 | 149 | 2026-11-27 | 戦闘中のモンスター画像と代替表示を下げ、クイック攻撃で後衛の近距離武器装備の盗賊・忍者が潜伏・奇襲 | 2a4bff1 | [spec](specs/149-sprite-position-and-quick-stealth.md) | [実施](reports/149.md) |
 | 150 | 2026-11-28 | 確定済みの敵を114体の固有ドット絵で表示（未確定の間は種族画像のまま） | 792a61f | [spec](specs/150-monster-unique-sprites.md) | [実施](reports/150.md) |
 | 151 | 2026-11-29 | 図書館を検索・絞り込みできる一画面にし、モンスターカードに画像を表示 | de38b53 | [spec](specs/151-library-searchable-page.md) | [実施](reports/151.md) |
+| 152 | 2026-11-30 | 図書館の進捗表示を消し、特殊能力を見出しの色付きタグへ移し、HP・集団数・攻撃力を名前の下に独立表示。ダイナモツボロのブレスを麻痺のブレスに改名 | （統合時に記録） | [spec](specs/152-library-card-layout.md) | [実施](reports/152.md) |

@@ -1,12 +1,16 @@
 const assert=require('node:assert/strict');
 const {game}=require('../scripts/sim/harness.cjs');
 const {createParty}=require('../scripts/sim/combat.cjs');
-for(const [id,type,chance] of [['dynamotuboro','paralysis',.1],['bluedragon','paralysis',.1],['poisongiant','poison',.3]]){
+for(const [id,element,type,chance,label] of [
+ ['dynamotuboro','麻痺','paralysis',.1,'麻痺のブレス'],
+ ['bluedragon','雷','paralysis',.1,'雷のブレス（麻痺）'],
+ ['poisongiant','毒','poison',.3,'毒のブレス']
+]){
  const g=game(null,()=>.5);
  createParty(g,[0,2,1,0,2,1]);
  const data=JSON.parse(g.run(`JSON.stringify(enemyDefinition('${id}').breath)`));
  assert.deepEqual(data.statuses,[{type,chance}]);
- assert.ok(['雷','毒'].includes(data.element));
+ assert.equal(data.element,element,id);
  g.run(`s.area='dungeon';var foe=makeEnemy('${id}',1);s.enemy={units:[foe],flagEffect:{}};
  s.members.forEach(m=>m.status='ok');s.hp=[100,1,100,100,100,100];
  s.members[5].status='stone';s.ailments=s.members.map(()=>freshAilments());
@@ -16,10 +20,11 @@ for(const [id,type,chance] of [['dynamotuboro','paralysis',.1],['bluedragon','pa
  assert.equal(g.run('s.hp.join()'),'98,0,98,98,98,100');
  assert.deepEqual(JSON.parse(g.run(`JSON.stringify(s.ailments.map(a=>!!a.${type}))`)),[true,false,false,true,false,false]);
  const logs=g.run('JSON.stringify(logQueue.map(x=>x.text))');
+ assert.ok(logs.includes(`${element}のブレスを吐いた。`));
  assert.ok(logs.includes(type==='poison'?'毒に侵された':'麻痺に侵された'));
  assert.ok(!logs.includes('命中時'),'internal probability text stays out of combat logs');
- g.run(`var details=libraryMonsterDetails(enemyDefinition('${id}'),{count:0});`);
- assert.ok(g.run("details.find(x=>x[0]==='特殊能力')[1].children.map(x=>x.textContent).join(' ')").includes(type==='poison'?'毒':'麻痺'));
+ const tag=JSON.parse(g.run(`JSON.stringify(libraryMonsterAbilities(enemyDefinition('${id}'))[0])`));
+ assert.deepEqual(tag,{label,kind:type},id);
 }
 {
  // ダメージ0でも、ブレスを受けた生存者には付随効果を判定する

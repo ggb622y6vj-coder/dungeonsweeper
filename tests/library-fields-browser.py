@@ -14,8 +14,7 @@ chrome_path = os.environ.get('CHROME_PATH') or next((p for p in (
 ) if Path(p).exists()), None)
 output = Path(os.environ.get('LIBRARY_FIELDS_SCREENSHOT_DIR', '/tmp/library-fields-browser'))
 output.mkdir(parents=True, exist_ok=True)
-ORDER = ['種族', '出現階', '集団数', 'HP', '物理ダメージ', '攻撃回数', '呪文抵抗（魔／僧）',
-         '特殊能力', '経験値', '撃破数']
+ORDER = ['種族', '出現階', '攻撃回数', '呪文抵抗（魔／僧）', '経験値', '撃破数']
 # Spot checks straight from data/monsters.csv (HP, 物理ダメージ, 経験値, 出現階, 種族).
 CSV = {'rat': ('獣', '1F', '1d6+2', '1d5', '15'), 'evileye': ('魔獣', '8F', '6d8', '1d10', '3000'),
        'daidaraboti': ('人型', '9F・10F', '15d10', '5d9', '4500')}
@@ -37,7 +36,9 @@ with sync_playwright() as p:
         # Legacy-shaped records (count + firstFloor, no version) migrate to identified and render without errors.
         page.evaluate('''const r=generateRecruit('A',0);registerRecruit(r);changeRecruitParty(r.members.id,true);
           s.library.monsters={rat:{count:3,firstFloor:1},evileye:{count:1,firstFloor:8},daidaraboti:{count:2,firstFloor:10},
-            slime:{count:1,firstFloor:1},poisonslime:{count:1,firstFloor:2}};delete s.library.monsterIdentifyVersion;save();''')
+            slime:{count:1,firstFloor:1},poisonslime:{count:1,firstFloor:2},kashadokuro:{count:1},
+            dynamotuboro:{count:1},bluedragon:{count:1},poisongiant:{count:1},reaper:{count:1},watcher:{count:1}};
+          delete s.library.monsterIdentifyVersion;save();''')
         page.reload()
         open_library(page)
         assert all(h.endswith('F') for h in page.locator('#librarybody h3').all_inner_texts())
@@ -53,7 +54,9 @@ with sync_playwright() as p:
             order = ORDER[:-2] + ['呪文Lv（魔／僧）', '詠唱率'] + ORDER[-2:] if key == 'evileye' else ORDER
             assert e.locator('dt').all_inner_texts() == order, e.locator('dt').all_inner_texts()
             fields = dict(zip(order, e.locator('dd').all_inner_texts()))
-            assert tuple(fields[label] for label in ('種族', '出現階', 'HP', '物理ダメージ', '経験値')) == (race, floor, hp, dmg, xp), fields
+            assert tuple(fields[label] for label in ('種族', '出現階', '経験値')) == (race, floor, xp), fields
+            stats = e.locator('h4 + .library-monster-stats > span').all_inner_texts()
+            assert stats[0] == f'HP {hp}' and stats[2] == f'攻撃力 {dmg}', stats
             assert fields['撃破数'] == {'rat': '3体', 'evileye': '1体', 'daidaraboti': '2体'}[key]
             box = e.bounding_box()
             assert box['x'] >= 0 and box['x'] + box['width'] <= width
@@ -62,12 +65,14 @@ with sync_playwright() as p:
             show(page, 'monsters', floor=primary_floor(page, key))
         def tags(key):
             select(key)
-            return page.locator(f'[data-library-entry="monster-{key}"] dd .ailment-tag')
+            return page.locator(f'[data-library-entry="monster-{key}"] h4 .ailment-tag')
         assert [t.inner_text() for t in tags('evileye').all()] == ['麻痺', '石化', '後衛攻撃']
         evileye = page.locator('[data-library-entry="monster-evileye"]')
         assert [t.inner_text() for t in tags('evileye').all()].count('麻痺') == 1
         assert '40%' in evileye.inner_text() and '1／0' in evileye.inner_text()
-        assert page.locator('#librarybody .library-entry').count() == page.evaluate('ENEMIES.filter(d=>d.floors[0]===8).length')
+        expected_count = page.evaluate('''ENEMIES.filter(d=>d.floors.includes(8)
+          && (s.library.monsters[d.id]?.identified || d.floors[0]===8)).length''')
+        assert page.locator('#librarybody .library-entry').count() == expected_count
         for entry in page.locator('#librarybody .library-entry').all():
             rate = entry.locator('dt', has_text='詠唱率')
             assert entry.inner_text().count('%') == rate.count()
@@ -75,13 +80,25 @@ with sync_playwright() as p:
                 assert rate.locator('xpath=following-sibling::dd[1]').inner_text().endswith('%')
         assert page.locator('.library-chance').count() == 0
         assert [t.inner_text() for t in tags('daidaraboti').all()] == ['麻痺', '後衛攻撃', '炎半減', '氷半減']
-        assert tags('daidaraboti').nth(2).get_attribute('class') == 'ailment-tag ailment-other'
+        fire_resist = tags('daidaraboti').nth(2).evaluate(STYLE)
+        ice_resist = tags('daidaraboti').nth(3).evaluate(STYLE)
+        fire = tags('kashadokuro').filter(has_text='炎のブレス')
+        assert fire.get_attribute('class') == 'ailment-tag ailment-fire'
+        assert fire.evaluate(STYLE) == fire_resist and fire_resist != ice_resist
+        assert tags('daidaraboti').nth(3).get_attribute('class') == 'ailment-tag ailment-ice'
+        assert tags('watcher').filter(has_text='氷のブレス').evaluate(STYLE) == ice_resist
+        for key, label, kind in (
+            ('dynamotuboro', '麻痺のブレス', 'paralysis'), ('bluedragon', '雷のブレス（麻痺）', 'paralysis'),
+            ('poisongiant', '毒のブレス', 'poison'), ('reaper', '即死', 'dead'), ('reaper', '毒無効', 'poison'),
+        ):
+            tag = tags(key).filter(has_text=label)
+            assert tag.inner_text() == label and tag.get_attribute('class') == f'ailment-tag ailment-{kind}'
         assert tags('rat').first.inner_text() == '仲間呼び' and 'ailment-other' in tags('rat').first.get_attribute('class')
         assert tags('slime').count() == 0, 'slime no longer inflicts poison'
         # Same colours as the party-screen tags (same shared CSS classes).
         for key, kind in (('poisonslime', 'poison'), ('evileye', 'paralysis'), ('evileye', 'stone')):
             select(key)
-            lib = page.locator(f'[data-library-entry="monster-{key}"] dd .ailment-{kind}')
+            lib = page.locator(f'[data-library-entry="monster-{key}"] h4 .ailment-{kind}')
             ref = page.evaluate(f'''(()=>{{const e=document.createElement('span');e.className='ailment-tag ailment-{kind}';
               document.body.append(e);const c=getComputedStyle(e),v=[c.color,c.backgroundColor,c.borderTopColor].join();e.remove();return v}})()''')
             assert lib.evaluate(STYLE) == ref, (kind, lib.evaluate(STYLE), ref)

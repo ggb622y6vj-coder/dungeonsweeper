@@ -4,11 +4,11 @@
 :root{--gray-00:#000000;--gray-15:#080c09;--gray-19:#101513;--gray-24:#19211c;--gray-28:#222b24;--gray-35:#3c3c37;--gray-56:#73786c;--gray-65:#929087;--gray-88:#d6d8cf;--gray-92:#e7e3d8;--gray-95:#eeeeee;
 --green-31:#273328;--green-34:#303b2e;--green-37:#39432f;--green-39:#304b39;--green-42:#46513f;--green-48:#53634e;--green-53:#66715a;--green-61:#758a60;--green-66:#8c9879;--green-69:#979f92;--green-74:#a5b198;--green-79:#b6bfa9;--green-82:#85d99b;
 --gold-32:#393323;--gold-46:#6b5420;--gold-55:#8a6c28;--gold-58:#8d7946;--gold-60:#8c805f;--gold-69:#ad976c;--gold-77:#c6b180;--gold-80:#d7b881;--gold-82:#dec28a;--gold-83:#f0c14a;--gold-84:#d7c9a8;--gold-87:#f3d18c;--gold-88:#e0d8bb;--gold-90:#f0dbb1;--gold-96:#fff0ca;--gold-97:#fff6df;
---orange-75:#dc9e7d;--orange-82:#ffb05f;
+--orange-30:#422c20;--orange-58:#a56232;--orange-75:#dc9e7d;--orange-82:#ffb05f;--orange-86:#ffbf82;
 --red-29:#3a2424;--red-33:#432e2c;--red-45:#8f3030;--red-51:#925251;--red-54:#a85050;--red-57:#b95353;--red-58:#a36b61;--red-75:#ff8686;--red-79:#ff9a8a;--red-82:#ffaaa5;--red-83:#f0b9b0;
 --purple-29:#31243f;--purple-32:#382d43;--purple-51:#73578d;--purple-56:#8861ad;--purple-59:#8a709e;--purple-76:#c0a1ed;--purple-79:#d2a0ff;--purple-83:#d6bce8;--purple-83b:#d9b7ff;
 --blue-30:#202f40;--blue-51:#466c79;--blue-53:#536f93;--blue-58:#527caa;--blue-77:#78b7ff;--blue-82:#a9c8ef;--blue-85:#acd2ff;
---teal-10:#111e20;--teal-45:#405c62;--teal-93:#d3edf2;
+--teal-10:#111e20;--teal-30:#203441;--teal-45:#405c62;--teal-58:#4e839b;--teal-87:#9ee0f9;--teal-93:#d3edf2;
 color-scheme:dark;--gold:var(--gold-80);--line:var(--green-34)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--gray-19);color:var(--gray-92);font-family:system-ui,sans-serif}
@@ -249,6 +249,8 @@ header.in-dungeon+#statsopen{display:none}
 .ailment-silence{color:var(--purple-83);background:var(--purple-32);border-color:var(--purple-59)}
 .ailment-sleep{color:var(--blue-82);background:var(--blue-30);border-color:var(--blue-53)}
 .ailment-other{color:var(--gray-88);background:var(--green-34);border-color:var(--gray-56)}
+.ailment-fire{color:var(--orange-86);background:var(--orange-30);border-color:var(--orange-58)}
+.ailment-ice{color:var(--teal-87);background:var(--teal-30);border-color:var(--teal-58)}
 #party .card b small{display:inline;margin-left:3px}
 #party .ailment-tag{padding:0 3px;margin-left:3px}
 #statsdialog .stat-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 9px}
@@ -432,7 +434,6 @@ header{padding-bottom:12px}
 .library-head h1{font-family:serif;font-weight:400;letter-spacing:6px;margin:0;font-size:28px}
 #libraryback{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--green-42);border-radius:5px;background:var(--gray-28);color:var(--gray-92);white-space:nowrap}
 #libraryback:hover{border-color:var(--gold)}
-#libraryprogress{margin:0 0 0 auto;font-size:13px;color:var(--green-79);text-align:right}
 .library-categories{display:flex;gap:8px;margin:0 0 10px}
 .library-categories button{flex:1;min-height:44px;min-width:0;padding:9px 4px}
 .library-categories [aria-selected="true"]{border-color:var(--gold);color:var(--gold);background:var(--green-37)}
@@ -450,6 +451,7 @@ header{padding-bottom:12px}
 .library-entry[data-status="unknown"]{background:transparent;color:var(--green-79)}
 .library-title{min-width:0}
 .library-entry h4{margin:0;font-size:15px}
+.library-monster-stats{display:flex;flex-wrap:wrap;gap:2px 12px;margin:4px 0 0;font-size:12px;color:var(--gold-88)}
 .library-subtext{display:block;margin-top:2px;font-size:12px;color:var(--green-79);font-weight:400;letter-spacing:0}
 .library-entry dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;font-size:12px;line-height:1.55;margin:8px 0 0}
 #librarybody[data-category="monsters"] .library-entry dl{grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr)}
@@ -460,8 +462,7 @@ header{padding-bottom:12px}
 .library-sprite.missing{color:var(--gray-56);font-size:36px;font-family:serif}
 .library-entry[data-status="seen"] .library-sprite img{filter:url(#library-sprite-tint) brightness(.75) saturate(.6)}
 .library-empty{grid-column:1/-1;color:var(--green-79);padding:24px 0}
-.library-entry .ailment-tag{margin:0 4px 3px 0;font-size:11px;white-space:normal}
-.library-entry h4 .ailment-tag{margin:0 0 0 8px}
+.library-entry h4 .ailment-tag{margin:0 0 0 8px;font-size:11px;white-space:normal}
 @media (max-width:820px){
 .library-top{position:static}
 .library-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -471,7 +472,6 @@ header{padding-bottom:12px}
 @media (max-width:480px){
 .library-head{min-height:0;padding:10px 0;gap:6px 12px;border-bottom:1px solid var(--line)}
 .library-head h1{font-size:22px;letter-spacing:3px}
-#libraryprogress{width:100%;text-align:left;margin:0;font-size:12px}
 .library-top{padding-top:10px}
 #librarybody[data-category="monsters"] .library-entry{grid-template-columns:64px minmax(0,1fr)}
 #librarybody[data-category="monsters"] .library-sprite{grid-row:auto}
@@ -482,7 +482,7 @@ header{padding-bottom:12px}
 </style><svg class="sprite-filter-defs" aria-hidden="true" focusable="false"><defs id="enemy-sprite-filters"></defs><defs><filter id="library-sprite-tint" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="table" tableValues="0.078 0.349 0.776 0.911"/><feFuncG type="table" tableValues="0.069 0.312 0.694 0.878"/><feFuncB type="table" tableValues="0.05 0.226 0.502 0.801"/></feComponentTransfer></filter></defs></svg><main id="maincontent" tabindex="-1"><header><div id="gametitle"><h1>迷宮スイーパー</h1></div></header><button id="statsopen" class="iconbutton" aria-label="ステータス" title="ステータス"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3Z"/></svg></button><section id="town" class="panel" hidden><div class="townhead"><div class="townart" aria-hidden="true">♜</div><h2>灯の町</h2><small id="clearedmark" hidden>迷宮踏破済み</small></div><p id="townnotice" role="status"></p><div class="townmenu"><button id="entrance" data-key-default>迷宮への入り口</button><button id="trainingopen">訓練所</button><button id="tavernopen">酒場</button><button id="blacksmith">鍛冶屋</button><button id="templeopen">寺院</button><button id="libraryopen">図書館</button></div><button id="keysettingsopen" aria-haspopup="dialog">設定</button><button id="resetopen">冒険データをリセット</button></section><p id="emptyparty" role="status">訓練所で冒険者を作成し、酒場でパーティに加えてください。</p><section id="clearresult" class="panel" aria-labelledby="cleartitle" hidden><h2 id="cleartitle">迷宮踏破</h2><p>迷宮の主は倒れた。迷宮に静寂が戻った……</p><p id="clearchestnotice" hidden>宝箱を開けるか、放棄すると町へ戻れます。</p><button id="cleartown" data-key-default data-key-back>町へ戻る</button></section><button id="backtown" data-key-default data-key-back hidden>町へ戻る</button><div class="layout" id="dungeon"><section><div class="panel"><div class="viewlog"><div id="scene" aria-label="現在地からの視界"></div><div id="log" aria-live="polite" role="log"></div></div><div class="party-wrap"><div id="commandreviewpopup" hidden></div><div class="party" id="party" role="button" tabindex="0" aria-label="パーティーを開く" aria-haspopup="dialog"></div><div id="allytargetbar" hidden><p id="allytargetprompt" role="status"></p><button id="allytargetfieldcancel" data-key-back class="commandback">キャンセル</button></div></div><div id="bosschoice" hidden><button id="bossyes" data-key-default>はい</button><button id="bossno" data-key-back>いいえ</button></div><div class="controls"><div class="movement"><div><button data-action="left" aria-label="左旋回" title="左旋回"><span aria-hidden="true">↶</span></button><button data-action="strafeLeft" aria-label="左へ横移動" title="左へ横移動"><span aria-hidden="true">←</span></button></div><div><button data-action="forward" data-key-default aria-label="前進" title="前進"><span aria-hidden="true">↑</span></button><button data-action="back" aria-label="後退" title="後退"><span aria-hidden="true">↓</span></button></div><div><button data-action="right" aria-label="右旋回" title="右旋回"><span aria-hidden="true">↷</span></button><button data-action="strafeRight" aria-label="右へ横移動" title="右へ横移動"><span aria-hidden="true">→</span></button></div></div><div class="frontactions"><div class="flagactions"><button id="flagopen" aria-label="旗の種類を切り替え">⚑</button><button id="frontflag">正面に旗</button></div></div></div><div id="chestactions" hidden><button id="chestthief" data-key-default hidden>盗賊が調べて開ける</button><button id="chestcalfo" hidden>仕掛解除</button><button id="chestopen" data-key-default>宝箱を直接開ける</button><button id="chestabandon" data-key-back>放棄する</button></div><div id="battle" hidden></div><div id="allytargetbattlebar" hidden><p id="allytargetbattleprompt" role="status"></p></div></div></section><section id="mapdock"><div class="panel" id="mappanel"><div class="mapheading"><div class="maplocation">地下1階</div><button id="mapflagopen">⚑ 怪力の旗</button></div><div class="board" id="board"></div></div></section></div>
 
 <section id="library" aria-labelledby="librarytitle" hidden>
-<div class="library-head"><button type="button" id="libraryback" data-key-back>← 町へ戻る</button><h1 id="librarytitle">図書館</h1><p id="libraryprogress" role="status"></p></div>
+<div class="library-head"><button type="button" id="libraryback" data-key-back>← 町へ戻る</button><h1 id="librarytitle">図書館</h1></div>
 <div class="library-top">
 <div class="library-categories" role="tablist" aria-label="図鑑の種類"><button id="librarytab-monsters" role="tab" aria-selected="true" aria-controls="librarybody">モンスター</button><button id="librarytab-items" role="tab" aria-selected="false" aria-controls="librarybody" tabindex="-1">アイテム</button><button id="librarytab-spells" role="tab" aria-selected="false" aria-controls="librarybody" tabindex="-1">呪文</button></div>
 <div class="library-controls">

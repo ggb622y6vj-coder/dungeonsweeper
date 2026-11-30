@@ -41,34 +41,37 @@ function libraryGroupDice([min,max]){
  return `1d${max-min+1}${min>=2?`+${min-1}`:''}`;
 }
 const LIBRARY_STATUS_LABELS={poison:'毒',paralysis:'麻痺',stone:'石化',fear:'恐怖',sleep:'睡眠',silence:'沈黙'};
-// Special abilities as tags: status effects keep their party-screen colour, everything else is neutral.
+const LIBRARY_ELEMENT_TAGS={炎:'fire',氷:'ice',毒:'poison',麻痺:'paralysis',雷:'paralysis'};
 function libraryMonsterAbilities(d){
  const abilities=[];
- if(d.breath)abilities.push({label:`${d.breath.element}のブレス${(d.breath.statuses||[]).map(a=>`（${({poison:'毒',paralysis:'麻痺'})[a.type]}）`).join('')}`,kind:'other'});
+ if(d.breath){
+  const {element,statuses=[]}=d.breath;
+  const effects=statuses.map(a=>LIBRARY_STATUS_LABELS[a.type]).filter(label=>label&&label!==element);
+  abilities.push({label:`${element}のブレス${effects.map(label=>`（${label}）`).join('')}`,kind:LIBRARY_ELEMENT_TAGS[element]||'other'});
+ }
  for(const a of d.statuses)if(a.chance>0)abilities.push({label:LIBRARY_STATUS_LABELS[a.type]||a.type,kind:a.type});
- for(const [key,label] of [['steal','アイテム奪取'],['drain','レベル吸収'],['death','即死'],['summon','仲間呼び'],['rear','後衛攻撃'],['flee','逃走']])if(d[key])abilities.push({label,kind:'other'});
- if(d.resistance&&d.resistance!=='なし')for(const resistance of d.resistance.split(/[・、]/))abilities.push({label:resistance,kind:'other'});
+ for(const [key,label,kind='other'] of [['steal','アイテム奪取'],['drain','レベル吸収'],['death','即死','dead'],['summon','仲間呼び'],['rear','後衛攻撃'],['flee','逃走']])if(d[key])abilities.push({label,kind});
+ if(d.resistance&&d.resistance!=='なし'){
+  for(const label of d.resistance.split(/[・、]/)){
+   const element=label.replace(/(?:無効|半減)$/,'');
+   abilities.push({label,kind:LIBRARY_ELEMENT_TAGS[element]||'other'});
+  }
+ }
  return abilities;
 }
-// Facts shown for an identified monster. A value is text, or {tags} for the special abilities.
+function libraryMonsterStats(d){
+ return [['HP',libraryDice(d.hp)],['集団数',libraryGroupDice(d.groupSize)],['攻撃力',libraryDice(d.attack)]];
+}
 function libraryMonsterFacts(d,record){
- const abilities=libraryMonsterAbilities(d);
  return [
-  ['種族',d.race],['出現階',d.floors.map(f=>`${f}F`).join('・')],['集団数',libraryGroupDice(d.groupSize)],['HP',libraryDice(d.hp)],['物理ダメージ',libraryDice(d.attack)],['攻撃回数',`${d.swings}回`],
+  ['種族',d.race],['出現階',d.floors.map(f=>`${f}F`).join('・')],['攻撃回数',`${d.swings}回`],
   ['呪文抵抗（魔／僧）',`${Math.round(d.mageResist*100)}/${Math.round(d.priestResist*100)}`],
-  ['特殊能力',abilities.length?{tags:abilities}:'なし'],
   ...(d.mageSpellLevel||d.priestSpellLevel?[
    ['呪文Lv（魔／僧）',`${d.mageSpellLevel}／${d.priestSpellLevel}`],['詠唱率',`${Math.round(d.spell*100)}%`]
   ]:[]),
   ['経験値',String(Number.isInteger(d.xp)?d.xp:Math.round(d.xp))],['撃破数',`${record.count||0}体`]
  ];
 }
-function libraryTags(tags){
- const dd=document.createElement('dd');
- for(const {label,kind} of tags){const tag=libraryElement('span',label);tag.className=`ailment-tag ailment-${kind}`;dd.append(tag)}
- return dd;
-}
-function libraryMonsterDetails(d,record){return libraryMonsterFacts(d,record).map(([label,value])=>[label,typeof value==='string'?value:libraryTags(value.tags)])}
 function libraryItemDetails(w){
  const medicine=w.kind==='medicine',shop=!medicine&&w.shop!==false;
  const performance=medicine?w.description:w.part?`AC −${w.ac}`:
@@ -89,11 +92,10 @@ function libraryItemKind(w){return w.kind==='medicine'?'medicine':w.part||'weapo
 // Hiragana/katakana, full/half width and case are treated alike when searching.
 function libraryNormalize(text){return String(text).normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60)).replace(/\s+/g,' ').trim()}
 function librarySearchText(entry){
- const facts=entry.facts.flatMap(([label,value])=>[label,typeof value==='string'?value:value.tags.map(t=>t.label).join(' ')]);
- return libraryNormalize([entry.name,entry.mark,entry.subtext,...entry.tags.map(t=>t.label),...facts].filter(Boolean).join(' '));
+ const stats=entry.stats||[];
+ return libraryNormalize([entry.name,entry.mark,...entry.tags.map(t=>t.label),...stats.flat(),entry.subtext,...entry.facts.flat()].filter(Boolean).join(' '));
 }
-// The library as plain data. Only what the player has discovered is filled in, so the
-// page, its search and its filters can never reveal more than the old dialog did.
+// The catalog supplies the visible fields for rendering and search.
 function libraryCatalog(){
  ensureLibrary();recordLibrarySpells();
  const lib=s.library;
@@ -104,7 +106,8 @@ function libraryCatalog(){
   return {key:'monster-'+d.id,category:'monsters',status,order,group:d.floors[0],groupLabel:`${d.floors[0]}F`,
    name:known?d.name:seen?(d.unknown||'？？？'):'？？？',
    mark:known?(d.id==='labyrinthlord'?'★ 迷宮の主':d.boss?'◆ 守護者':''):'',
-   subtext:known?d.unknown||'':'',tags:[],
+   subtext:known?d.unknown||'':'',tags:known?libraryMonsterAbilities(d):[],
+   stats:seen?libraryMonsterStats(d):[],
    sprite:seen?monsterSpritePath(d.id,known):'',
    race:seen?d.race:'',floors:known?d.floors.slice():[d.floors[0]],
    facts:known?libraryMonsterFacts(d,record):seen?[['種族',d.race],['撃破数',`${record.count||0}体`]]:[]};
@@ -125,13 +128,7 @@ function libraryCatalog(){
    name:known?spell.name:'？？？',mark:'',subtext:'',tags:[],facts:known?librarySpellDetails(spell):[]};
  });
  for(const entry of [...monsters,...items,...spells])entry.search=librarySearchText(entry);
- const count=list=>list.filter(e=>e.status==='known').length;
- const equipment=items.filter(e=>e.kind!=='medicine'),medicine=items.filter(e=>e.kind==='medicine');
- return {monsters,items,spells,progress:{monsters:[count(monsters),monsters.length],items:[count(equipment),equipment.length],medicine:[count(medicine),medicine.length],spells:[count(spells),spells.length]}};
-}
-function libraryProgressText(progress){
- const [m,mt]=progress.monsters,[i,it]=progress.items,[p,pt]=progress.medicine,[sp,st]=progress.spells;
- return `モンスター ${m}/${mt} · アイテム ${i}/${it} · 薬 ${p}/${pt} · 呪文 ${sp}/${st}`;
+ return {monsters,items,spells};
 }
 // Search terms must all match; filters only look at fields the entry shows.
 function librarySelect(entries,{q='',floor='',race='',status='',kind='',job='',cls=''}={}){
@@ -213,6 +210,12 @@ function libraryUI() {
       heading.append(label);
     }
     title.append(heading);
+    if (entry.stats?.length) {
+      const stats = document.createElement('p');
+      stats.className = 'library-monster-stats';
+      for (const [label, value] of entry.stats) stats.append(libraryElement('span', `${label} ${value}`));
+      title.append(stats);
+    }
     if (entry.subtext) {
       const sub = libraryElement('small', entry.subtext);
       sub.className = 'library-subtext';
@@ -221,7 +224,7 @@ function libraryUI() {
     el.append(title);
     if (entry.facts.length) {
       const list = document.createElement('dl');
-      for (const [label, value] of entry.facts) list.append(libraryElement('dt', label), typeof value === 'string' ? libraryElement('dd', value) : libraryTags(value.tags));
+      for (const [label, value] of entry.facts) list.append(libraryElement('dt', label), libraryElement('dd', value));
       el.append(list);
     }
     return el;
@@ -284,7 +287,6 @@ function libraryUI() {
     view.tab = restore ? tab : 'monsters';
     for (const key of ['q', ...filterKeys]) view[key] = restore ? params.get(key) || '' : '';
     catalog = libraryCatalog();
-    $('#libraryprogress').textContent = libraryProgressText(catalog.progress);
     renderLibrary();
     libraryOpen = true;
     renderTownScreen();

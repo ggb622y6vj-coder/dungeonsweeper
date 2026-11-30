@@ -1,4 +1,4 @@
-"""120: library screen monster fields, grid layout and header progress at desktop and mobile widths.
+"""Library screen monster fields and grid layout at desktop and mobile widths.
 Run: python3 tests/120-library-display-browser.py [http://127.0.0.1:8000/]
 """
 import os
@@ -24,7 +24,9 @@ MONSTER_DETAILS = '''lists => lists.map(list => {
         a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom));
     return {
         id: list.parentElement.dataset.libraryEntry.slice('monster-'.length),
-        group: fields['集団数'], resist: fields['呪文抵抗（魔／僧）'],
+        stats: [...list.parentElement.querySelectorAll('h4 + .library-monster-stats > span')].map(e => e.textContent),
+        resist: fields['呪文抵抗（魔／僧）'],
+        extraFields: ['HP', '集団数', '攻撃力', '物理ダメージ', '特殊能力'].filter(label => label in fields),
         tracks: getComputedStyle(list).gridTemplateColumns.split(' ').length,
         overlap,
         overflow: cells.some(cell => cell.scrollWidth > cell.clientWidth + 1),
@@ -48,18 +50,14 @@ with sync_playwright() as p:
             return ENEMIES.map(d => {
                 const [min, max] = d.groupSize;
                 const group = min === max ? String(min) : `1d${max - min + 1}${min >= 2 ? `+${min - 1}` : ''}`;
+                const dice = ([n, sides, add]) => `${n}d${sides}${add > 0 ? '+' : ''}${add || ''}`;
+                const stats = [`HP ${dice(d.hp)}`, `集団数 ${group}`, `攻撃力 ${dice(d.attack)}`];
                 const resist = `${Math.round(d.mageResist * 100)}/${Math.round(d.priestResist * 100)}`;
-                return {id: d.id, floor: d.floors[0], group, resist};
+                return {id: d.id, floor: d.floors[0], stats, resist};
             });
         }''')
-        weapons = page.evaluate('WEAPONS.length')
         open_library(page)
-        progress = page.locator('.library-head > #libraryprogress[role="status"]')
-        back = page.locator('.library-head > #libraryback')
-        assert progress.inner_text().startswith(f'モンスター {len(expected)}/{len(expected)} · アイテム 1/{weapons} · ')
-        progress_box, back_box = progress.bounding_box(), back.bounding_box()
-        assert progress_box and back_box and back_box['x'] < progress_box['x'] + progress_box['width']
-        assert progress_box['x'] + progress_box['width'] <= width
+        assert page.locator('.library-head > *').all_inner_texts() == ['← 町へ戻る', '図書館']
 
         # Every monster is on the same screen, grouped under nF headings in primary-floor order.
         headings = page.locator('#librarybody h3').all_inner_texts()
@@ -74,10 +72,11 @@ with sync_playwright() as p:
             by_id = {entry['id']: entry for entry in details}
             for monster in monsters:
                 entry = by_id[monster['id']]
-                assert (entry['group'], entry['resist']) == (monster['group'], monster['resist']), entry
+                assert (entry['stats'], entry['resist']) == (monster['stats'], monster['resist']), entry
+                assert not entry['extraFields'], entry
                 assert entry['tracks'] == 4 and not entry['overlap'] and not entry['overflow'], (width, entry)
                 if entry['id'] == 'slime':
-                    assert (entry['group'], entry['resist']) == ('1d2+1', '0/0')
+                    assert (entry['stats'], entry['resist']) == (['HP 1d6+3', '集団数 1d2+1', '攻撃力 1d4'], '0/0')
             if floor == 1:
                 page.screenshot(path=str(output / f'library-{width}.png'))
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), 'horizontal scroll'

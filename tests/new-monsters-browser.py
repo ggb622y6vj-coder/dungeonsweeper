@@ -30,7 +30,6 @@ with sync_playwright() as p:
           s.library.monsterIdentifyVersion=1;save();''')
         page.reload()
         open_library(page)
-        assert page.locator('#libraryprogress').inner_text().startswith('モンスター 2/114'), page.locator('#libraryprogress').inner_text()
         for key, name, floor in (('gas', '魔物いきれ', '2F・3F'), ('kashadokuro', '火車髑髏', '9F・10F')):
             show(page, 'monsters', floor=page.evaluate('(id)=>ENEMIES.find(d=>d.id===id).floors[0]', key))
             e = page.locator(f'[data-library-entry="monster-{key}"]')
@@ -44,4 +43,4 @@ with sync_playwright() as p:
         assert not errors, errors
         context.close()
     browser.close()
-print('PASS new-monsters Chromium 1280/390px: 魔物いきれ 2F・3F, 火車髑髏 9F・10F, 2/114, no overflow, no JS errors')
+print('PASS new-monsters Chromium 1280/390px: 魔物いきれ 2F・3F, 火車髑髏 9F・10F（炎半減）, no overflow, no JS errors')

@@ -5478,7 +5478,7 @@ const ENEMIES=[
     "icon": "✥",
     "summonCap": 4,
     "breath": {
-      "element": "雷",
+      "element": "麻痺",
       "dice": [
         2,
         8,

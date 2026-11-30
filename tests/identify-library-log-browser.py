@@ -55,7 +55,6 @@ with sync_playwright() as p:
             entry = page.locator(f'#librarybody [data-library-entry="monster-{key}"]')
             assert entry.locator('h4').inner_text() == page.evaluate(f"ENEMIES.find(d=>d.id==='{key}').name")
             assert entry.locator('.library-sprite img').get_attribute('src') == f'assets/monsters/{key}.png'
-        assert page.locator('#libraryprogress').inner_text().startswith('モンスター 2/114 ')
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), 'horizontal scroll'
         page.screenshot(path=str(output / f'library-{width}.png'))
         assert not errors, errors

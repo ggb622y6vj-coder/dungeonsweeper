@@ -50,10 +50,6 @@ with sync_playwright() as p:
         assert page.locator('#statsopen').is_hidden()
         assert page.locator('#librarytab-monsters').get_attribute('aria-selected') == 'true'
         assert page.locator('.kfocus').count() == 0, 'no keyboard focus ring after a tap or click'
-        known_spells = page.evaluate("Object.keys(s.library.spells).length")
-        assert page.locator('#libraryprogress').inner_text() == (
-            f'モンスター 2/114 · アイテム 1/87 · 薬 1/5 · 呪文 {known_spells}/45'
-        )
         assert page.locator('#librarybody .library-entry').count() == 114
         assert page.locator('#librarycount').inner_text() == '114件 / 114件'
 
@@ -74,7 +70,9 @@ with sync_playwright() as p:
         assert wolf.locator('h4').inner_text() == facts['wolf']['unknown']
         assert facts['wolf']['name'] not in wolf.inner_text()
         assert wolf.locator('dd').all_inner_texts() == [facts['wolf']['race'], '1体']
+        assert wolf.locator('h4 + .library-monster-stats > span').all_inner_texts() == ['HP 2d5+3', '集団数 1d2+1', '攻撃力 1d6+2']
         assert goblin.locator('h4').inner_text() == '？？？' and goblin.locator('dl').count() == 0
+        assert goblin.locator('.library-monster-stats').count() == 0
         assert slime.locator('h4').inner_text() == facts['slime']['name']
         page.screenshot(path=str(OUT / f'monsters-{width}.png'))
 
@@ -88,6 +86,8 @@ with sync_playwright() as p:
         assert keys(page) == [] and page.locator('.library-empty').inner_text() == '該当する記録はありません。'
         assert page.locator('#librarycount').inner_text() == '0件 / 114件'
         show(page, 'monsters', q=facts['wolf']['unknown'])
+        assert keys(page) == ['monster-wolf']
+        show(page, 'monsters', q='攻撃力 1d6+2')
         assert keys(page) == ['monster-wolf']
         show(page, 'monsters', q=facts['goblin']['name'])
         assert keys(page) == []

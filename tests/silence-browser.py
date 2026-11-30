@@ -83,10 +83,12 @@ with sync_playwright() as p:
 
         open_library(page)
         for name, levels, chance in (('闇の司祭', '2／2', 50), ('魔女', '0／3', 50)):
-            floor = page.evaluate('(name)=>ENEMIES.find(d=>d.name===name).floors[0]', name)
+            key, floor = page.evaluate('''name=>{
+                const enemy=ENEMIES.find(d=>d.name===name);
+                return [enemy.id, enemy.floors[0]];
+            }''', name)
             show(page, 'monsters', floor=floor)
-            entry = page.locator('#librarybody .library-entry').filter(
-                has=page.get_by_role('heading', name=name, exact=True))
+            entry = page.locator(f'[data-library-entry="monster-{key}"]')
             entry.scroll_into_view_if_needed()
             assert entry.is_visible()
             fields = dict(zip(entry.locator('dt').all_inner_texts(), entry.locator('dd').all_inner_texts()))

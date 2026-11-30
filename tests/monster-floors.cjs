@@ -69,7 +69,7 @@ const libraryContext = vm.createContext({
 });
 vm.runInContext(fs.readFileSync(path.join(root, 'dist/library.js'), 'utf8'), libraryContext);
 for (const id of ['succubus', 'daidaraboti']) {
-  const value = vm.runInContext(`libraryMonsterDetails(ENEMIES.find(d=>d.id==='${id}'),{count:0})[1][1]`, libraryContext);
+  const value = vm.runInContext(`libraryMonsterFacts(ENEMIES.find(d=>d.id==='${id}'),{count:0}).find(([label])=>label==='出現階')[1]`, libraryContext);
   assert.equal(value, '9F・10F');
 }
 

@@ -21,7 +21,6 @@ with sync_playwright() as p:
   assert page.locator('#entrance').is_disabled()
   # Empty library opens without any registered adventurers; every category lists only ？？？.
   open_library(page)
-  assert page.locator('#libraryprogress').inner_text()=='モンスター 0/114 · アイテム 0/87 · 薬 0/5 · 呪文 0/45'
   assert page.locator('#librarybody .library-entry').count()==114
   assert page.locator('#librarybody h4').all_text_contents()==['？？？']*114
   assert page.locator('#librarybody dl').count()==0 and page.locator('#librarybody img').count()==0
@@ -104,16 +103,13 @@ with sync_playwright() as p:
   page.locator('#itemchoiceconfirm').click()
   page.reload()
   open_library(page)
-  # Counter counts spell-identified species, not kills.
-  assert page.locator('#libraryprogress').inner_text().startswith('モンスター 0/114 · アイテム 2/87 · 薬 1/5 · ')
-  # 059: a kill without the 識別 spell shows only the unknown name and kill count.
+  # A kill without the 識別 spell shows the unknown name, basic stats and kill count.
   assert page.locator('#librarybody h4').first.inner_text()=='不定形'
-  assert '1d6+3' not in page.locator('#librarybody .library-entry').first.inner_text()
+  assert 'HP 1d6+3' in page.locator('#librarybody .library-entry .library-monster-stats').first.inner_text()
   assert '1体' in page.locator('#librarybody .library-entry').first.inner_text()
   back_to_town(page)
   page.evaluate("s.library.monsters.slime.identified=true;save()")
   open_library(page)
-  assert page.locator('#libraryprogress').inner_text().startswith('モンスター 1/114 · アイテム 2/87 · ')
   assert page.locator('#librarybody h4').first.inner_text()=='スライム'
   assert '1d6+3' in page.locator('#librarybody .library-entry').first.inner_text()
   assert '初撃破階' not in page.locator('#librarybody .library-entry').first.inner_text()

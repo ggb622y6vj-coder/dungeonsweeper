@@ -54,14 +54,12 @@ with sync_playwright() as p:
           s.library.monsters[id]={identified:true,count:1,firstFloor:floor};
         render();''')
         open_library(page)
-        for name, chance, floor in (('霧の幽霊', 15, 6), ('地獄の犬', 15, 7), ('魔界の猟犬', 15, 9), ('死神', 20, 10)):
+        for key, floor in (('wraith', 6), ('hellhound', 7), ('fiendhound', 9), ('reaper', 10)):
             show(page, 'monsters', floor=floor)
-            entry = page.locator('#librarybody .library-entry').filter(
-                has=page.get_by_role('heading', name=name, exact=True))
+            entry = page.locator(f'[data-library-entry="monster-{key}"]')
             entry.scroll_into_view_if_needed()
-            assert entry.is_visible() and entry.locator('.ailment-fear').inner_text() == '恐怖'
-            special = entry.locator('dt', has_text='特殊能力').locator('xpath=following-sibling::dd[1]')
-            assert entry.locator('.ailment-fear').inner_text() == '恐怖' and entry.locator('.library-chance').count() == 0 and '%' not in special.inner_text(), chance
+            assert entry.is_visible() and entry.locator('h4 .ailment-fear').inner_text() == '恐怖'
+            assert entry.locator('.library-chance').count() == 0 and '%' not in entry.locator('h4').inner_text()
             no_overflow(page)
         page.screenshot(path=str(output / f'fear-library-{width}.png'))
         back_to_town(page)
