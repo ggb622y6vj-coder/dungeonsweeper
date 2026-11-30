@@ -190,3 +190,4 @@
 | 152 | 2026-11-30 | 図書館の進捗表示を消し、特殊能力を見出しの色付きタグへ移し、HP・集団数・攻撃力を名前の下に独立表示。ダイナモツボロのブレスを麻痺のブレスに改名 | bdd3b75 | [spec](specs/152-library-card-layout.md) | [実施](reports/152.md) |
 | 153 | 2026-11-30 | モンスターカードの並びを名前→不確定名→HP等にし、HP・集団数・攻撃力をラベル付き3セルで識別済みだけに表示 | 365b3de | [spec](specs/153-library-monster-card-order.md) | [実施](reports/153.md) |
 | 154 | 2026-11-30 | 呪文「識別」の判定を敵1体ごとから列ごとにし、ログも列ごとにまとめる | e732986 | [spec](specs/154-identifyfoe-per-column.md) | [実施](reports/154.md) |
+| 155 | 2026-11-30 | 行動確認で、列を指定する呪文も「呪文名 → N列」と出す | （統合時に記録） | [spec](specs/155-command-review-spell-column.md) | [実施](reports/155.md) |

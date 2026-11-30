@@ -181,6 +181,8 @@ with sync_playwright() as p:
         press(page, 'Space')  # replace the last member's medicine with guard
         ring(page, '#attack')
         assert page.evaluate('s.commands') == ['fight', 'spell', 'spell', 'guard', 'item', 'guard']
+        review = page.locator('#commandreviewpopup td').all_text_contents()
+        assert review[:3] == ['戦う → 1列', '沈黙 → 2列', '回復'], review
         assert page.evaluate('s.hp[1]') == 30
         press(page, 'Space', settle=False)
         page.wait_for_function('logBusy()')

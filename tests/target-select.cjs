@@ -90,6 +90,33 @@ for (const battle of [false, true]) {
 }
 console.log('PASS field/battle magic and medicine: card click/keyboard selection, no dead selection, one commit, log snapshots, command progression/review');
 
+{
+  const g = fixture(true);
+  const review = () => g.run("$('#commandreviewpopup').innerHTML");
+  g.run(`
+    s.enemy.units[0].row=7;
+    s.enemy.units.push({id:'slime',uid:42,row:23,hp:999},{id:'slime',uid:56,row:39,hp:999});
+    s.members[1].known.push('montino');
+    openMagic(1);chooseBattleSpell(1,magic('montino'));
+    $('#commandentry').onclick(commandEvent('[data-spell-target]',{spellTarget:'42'}));
+    s.commands[2]='guard';confirmCommand(2);
+  `);
+  assert.equal(g.run('s.magicPlans[1].target'), 42);
+  assert.match(review(), /<td>沈黙 → 2列<\/td>/);
+
+  g.run('Object.assign(s.enemy.units[0],{hp:0,rewarded:true});render()');
+  assert.match(review(), /<td>沈黙 → 1列<\/td>/);
+  g.run('Object.assign(s.enemy.units[1],{hp:0,rewarded:true});render()');
+  assert.match(review(), /<td>沈黙<\/td>/);
+
+  g.run('Object.assign(s.enemy.units[1],{hp:999,rewarded:false})');
+  for (const [id, target, name] of [['identifyfoe', null, '識別'], ['halito', 42, '火炎'], ['dios', 2, '回復']]) {
+    g.run(`s.magicPlans[1]=${JSON.stringify({id, target})};render()`);
+    assert.ok(review().includes(`<td>${name}</td>`));
+  }
+}
+console.log('PASS spell review: current column for group spells, name only for missing columns and other targets');
+
 // Invalid cards must not become the logical or DOM cursor; the key handler is
 // also guarded in case focus is moved there by the browser before the click.
 for (const battle of [false, true]) {

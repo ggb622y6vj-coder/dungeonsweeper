@@ -96,7 +96,24 @@ function stealthButton(i){
 function commandMembers(){return s.members.map((m,i)=>i).filter(i=>!partyIncapacitated(i))}
 function resetCommandEntry(){endAllyTargetPick();commandIndex=0;commandConfirmed=[];choosingRow=false;pendingSpell=null}
 function confirmCommand(i){if(!s.enemy||logBusy())return;commandConfirmed[i]=true;commandIndex=commandMembers().indexOf(i)+1;choosingRow=false;pendingSpell=null;render()}
-function commandSummary(i){let c=s.commands[i];if(c==='dispel'){let g=enemyGroups().find(g=>String(g.key)===String(s.dispelRows?.[i]));return '呪いを解く'+(g?' → '+(g.index+1)+'列':'')};if(c==='hide')return '隠れる';if(c==='guard')return '守る';if(c==='spell')return magic(s.magicPlans[i]?.id)?.name||'呪文';if(c==='item')return visibleItem(s.itemPlans[i]?.id)?.name||'アイテム';let g=enemyGroups().find(g=>String(g.key)===String(s.attackRows[i]));return (c==='ambush'?'奇襲':'戦う')+(g?' → '+(g.index+1)+'列':'')}
+function commandSummary(i){
+ const c=s.commands[i];
+ if(c==='dispel'){
+  const g=enemyGroups().find(g=>String(g.key)===String(s.dispelRows?.[i]));
+  return '呪いを解く'+(g?' → '+(g.index+1)+'列':'');
+ }
+ if(c==='hide')return '隠れる';
+ if(c==='guard')return '守る';
+ if(c==='spell'){
+  const plan=s.magicPlans[i],spell=magic(plan?.id);
+  if(spell?.target!=='group')return spell?.name||'呪文';
+  const group=enemyGroups().find(g=>g.units.some(e=>e.uid===plan.target));
+  return spell.name+(group?` → ${group.index+1}列`:'');
+ }
+ if(c==='item')return visibleItem(s.itemPlans[i]?.id)?.name||'アイテム';
+ const g=enemyGroups().find(g=>String(g.key)===String(s.attackRows[i]));
+ return (c==='ambush'?'奇襲':'戦う')+(g?' → '+(g.index+1)+'列':'');
+}
 function renderCommandEntry(){let box=$('#commandentry'),members=commandMembers(),i=members[commandIndex],busy=logBusy(),ready=i===undefined,firstMember=!busy&&!ready&&commandIndex===0&&!choosingRow&&!pendingSpell&&!allyTargetPick;box.hidden=!visibleCombat();if(box.hidden)return;box.innerHTML=busy?'<div>戦闘中</div>':ready?`<b class="commandheading">行動確認</b><div class="commandchoices"><button id="attack" data-key-default>この行動で戦う</button></div><button data-key-back data-command-back class="commandback">戻る</button>`:`<div class="commandheading"><b>${NAMES[i]}：${pendingSpell?pendingSpell.name:choosingRow?(choosingRow==='dispel'?'呪いを解く':choosingRow==='ambush'?'奇襲':'戦う'):'行動'} <small>${commandIndex+1} / ${members.length}</small></b>${firstMember?'<button id="quickattack">⚡ クイック攻撃</button>':''}</div><div class="commandchoices">${pendingSpell?spellTargetButtons(pendingSpell):choosingRow?rowChoiceGroups(i).map(g=>`<button data-row-choice="${g.key}">${g.index+1}：${enemyDisplay(g.units[0])} ×${g.units.filter(e=>e.hp>0).length}</button>`).join(''):`${s.ailments[i].fear>0?'<button data-command-choice="fight" disabled title="恐怖で攻撃できない">戦う<small>恐怖で攻撃できない</small></button>':canWeaponAttack(i)?'<button data-command-choice="fight">戦う</button>':''}<button data-command-choice="guard">守る</button>${[2,5].includes(jobOf(i))?`<button data-command-choice="dispel" ${livingUndeadGroups().length?'':'disabled title="不死の敵がいない"'}>呪いを解く</button>`:''}${hasSpells(i)?`<button data-command-choice="spell" ${s.ailments[i].silence>0?'disabled title="沈黙している"':''}>呪文</button>`:''}${medicineSlots(i).length?'<button data-command-choice="item">アイテム</button>':''}${stealthButton(i)}`}</div>${allyTargetPick?'<button id="allytargetcancel" data-key-back class="commandback">キャンセル</button>':`<button data-key-back data-command-back class="commandback" ${commandIndex===0&&!choosingRow&&!pendingSpell?'disabled':''}>戻る</button>`}${firstMember?'<div class="battleextras"><button id="flee">逃げる</button></div>':''}`;
  box.setAttribute('data-key-context',`${i??'review'}:${busy?'busy':pendingSpell?.id|| (choosingRow?'row':'action')}`);
  const first=box.querySelector?.('.commandchoices button');if(first)first.setAttribute('data-key-default','');
