@@ -93,16 +93,19 @@ for(const [id,resist,expected] of [['mamahalito','炎半減',36],['madalto','氷
  assert.equal(g.run('travelElevator(2)'),true);assert.equal(g.run('s.milwaSteps'),30,'elevator preserves light');
  assert.equal(g.run('diagonalSight().length'),2);
 }
-// Mixed rolls in the same row and a later row prove that each living enemy gets its own roll.
+// Identification rolls once per living row and reveals all its units in the same log snapshot.
 {
  const g=party();battle(g,['slime','slime','wolf']);
  g.run(`s.members[1].level=1;s.enemy.units.forEach(e=>e.identified=false);s.enemy.units[1].row=7;
   s.enemy.units.push({id:'rat',uid:200,row:81,hp:0,rewarded:true});
-  var rolls=[0,.99,0],rollCount=0;Math.random=()=>{rollCount++;return rolls.shift()};
+  var rolls=[0,.99],rollCount=0;Math.random=()=>{rollCount++;return rolls.shift()};
   castMagic(1,'identifyfoe',null)`);
- assert.equal(g.run('rollCount'),3);
- assert.deepEqual(J(g,'s.enemy.units.map(e=>!!e.identifiedBySpell)'),[true,false,true,false]);
- assert.equal(g.run('s.library.monsters.slime.identified&&s.library.monsters.wolf.identified'),true);
+ assert.equal(g.run('rollCount'),2);
+ assert.deepEqual(J(g,'s.enemy.units.map(e=>!!e.identifiedBySpell)'),[true,true,false,false]);
+ assert.deepEqual(J(g,'logQueue.slice(0,2).map(entry=>entry.enemy.units.map(e=>!!e.identified))'),
+  [[false,false,false,false],[true,true,false,false]]);
+ assert.equal(g.run('s.library.monsters.slime.identified'),true);
+ assert.equal(g.run('!!s.library.monsters.wolf?.identified'),false);
  assert.equal(g.run('s.mp[1]'),998);
 }
 {
@@ -140,7 +143,7 @@ for(const [monster,id,oldName,name] of [
  if(name!==oldName)assert(!logs.some(t=>t.includes(oldName)));
  if(id==='madalto')assert.deepEqual(J(g,`ENEMY_DAMAGE_DICE['${id}']`),[6,8,0],'enemy dice stay 6d8');
 }
-console.log('PASS spell-sync logic: spawns, elemental damage, persistent AC, 30-step light, all-row per-enemy identification, demon immunity, learning, enemy spell names');
+console.log('PASS spell-sync logic: spawns, elemental damage, persistent AC, 30-step light, per-row identification, demon immunity, learning, enemy spell names');
 
 // 079: renamed spells keep their IDs and receive complete log-name coloring.
 {
