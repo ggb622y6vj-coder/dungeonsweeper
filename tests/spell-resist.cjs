@@ -24,10 +24,89 @@ for(const [id,effect,job,target] of [['halito','damage',1,800],['katino','sleep'
  g.run('s.enemy.units[0].hp=999');g.run("castMagic(2,'lorto',800)");assert.equal(g.run('s.enemy.units[0].hp'),999,'priest spell uses priest resist');
 }
 {
- const g=battle(['goblin','goblin']);g.run("s.enemy.units[1].uid=801;s.enemy.units[1].row=44;ENEMIES.find(d=>d.id==='goblin').mageResist=.5;var rolls=[.2,.8];Math.random=()=>rolls.length?rolls.shift():.5");
- g.run("castMagic(1,'mahalito',800)");const hp=json(g,'s.enemy.units.map(e=>e.hp)');
- assert.equal(hp[0],999,'first goblin resists (.2<.5)');assert(hp[1]<999,'second goblin is damaged (.8>=.5)');
- assert.equal(json(g,'logQueue.map(e=>e.text)').filter(x=>x.endsWith('は呪文をはね返した！')).length,1,'per-individual roll');
+ const g=battle(['goblin','goblin','goblin','goblin']);
+ g.run(`
+  s.enemy.units[0].hp=1;s.enemy.units[3].row=17;
+  enemyDefinition('goblin').mageResist=.5;
+  var rolls=[.8,0,0,0,0,.99,.99,.2,.8,.5,.5,.5,.5];
+  Math.random=()=>rolls.shift()??NaN;
+  castMagic(1,'mahalito',800);
+ `);
+ assert.equal(g.run('rolls.length'),0);
+ assert.deepEqual(json(g,'s.enemy.units.map(e=>e.hp)'),[0,999,983,999]);
+ assert.deepEqual(json(g,'[s.enemy.pendingXP,s.enemy.pendingGold]'),[17,2]);
+ assert.deepEqual(json(g,'logQueue.map(e=>e.text)'),[
+  'sim1は大火炎を唱えた。',
+  'ゴブリンは呪文をはね返した！',
+  'ゴブリンの列に4・16ダメージ！1体のゴブリンを倒した。'
+ ]);
+ assert.deepEqual(json(g,'logQueue.map(entry=>entry.enemy.units.filter(e=>e.rewarded).map(e=>e.uid))'),[[],[],[800]]);
+}
+{
+ const g=battle(['goblin','goblin','goblin']);
+ g.run(`
+  Object.assign(s.enemy.units[0],{hp:0,rewarded:true,identified:false});
+  Math.random=()=>.5;
+  castMagic(1,'mahalito',801);
+ `);
+ assert.deepEqual(json(g,"spellTargets(magic('mahalito'))"),[[801,'1：小鬼 ×2']]);
+ assert.deepEqual(json(g,'logQueue.map(e=>e.text)'),[
+  'sim1は大火炎を唱えた。','小鬼の列に16・16ダメージ。'
+ ]);
+}
+{
+ // The front row's summon is stored after a unit from the rear row.
+ const g=battle(['goblin','wolf','goblin','slime']);
+ g.run(`
+  Object.assign(s.enemy.units[1],{row:11,hp:1});
+  s.enemy.units[2].hp=1;s.enemy.units[3].row=50;
+  for(const id of ['goblin','wolf'])enemyDefinition(id).mageResist=0;
+  enemyDefinition('slime').mageResist=1;
+  var rolls=[
+   0,...Array(10).fill(0),
+   0,...Array(10).fill(.1),...Array(enemyDefinition('wolf').gold[0]).fill(.99),
+   0,...Array(10).fill(.15),.99,.99,
+   0
+  ];
+  Math.random=()=>rolls.shift()??NaN;
+  castMagic(1,'tiltowait',null);
+ `);
+ assert.equal(g.run('rolls.length'),0);
+ assert.deepEqual(json(g,'s.enemy.units.map(e=>e.hp)'),[989,0,0,999]);
+ assert.deepEqual(json(g,'logQueue.map(e=>e.text)'),[
+  'sim1は魔弾を唱えた。',
+  'ゴブリンの列に10・30ダメージ！1体のゴブリンを倒した。',
+  'ハイウルフの列に20ダメージ！1体のハイウルフを倒した。',
+  'スライムは呪文をはね返した！'
+ ]);
+ assert.deepEqual(json(g,'logQueue.map(entry=>entry.enemy.units.filter(e=>e.rewarded).map(e=>e.uid))'),[
+  [],[802],[801,802],[801,802]
+ ]);
+}
+{
+ const g=battle();
+ g.run("s.enemy.units[0].hp=1;Math.random=()=>.5;castMagic(1,'halito',800)");
+ assert.deepEqual(json(g,'logQueue.map(e=>e.text)'),[
+  'sim1は火炎を唱えた。','ゴブリンに5ダメージ。','敵を倒した。'
+ ]);
+}
+{
+ const g=battle(['goblin','goblin','goblin']);
+ g.run(`
+  s.members[1].known.push('flagkill2');s.elevatorFloors=[];
+  s.cells.forEach(c=>Object.assign(c,{open:true,trap:false,flag:false}));
+  Object.assign(s.cells[around(s.pos)[0]],{open:false,trap:true,flag:true});
+  resistsEnemySpell=e=>e.uid!==801;Math.random=()=>.5;
+  castMagic(1,'flagkill2',800);
+ `);
+ assert.deepEqual(json(g,'logQueue.map(e=>e.text)'),[
+  'sim1は壊滅の旗を唱えた。',
+  'ゴブリンは呪文をはね返した！',
+  '昇降機が使えるようになった！ 昇降機（E）から解放した階へ移動できます。',
+  'ゴブリンは呪文をはね返した！',
+  'ゴブリンの列に25ダメージ。'
+ ]);
+ assert.equal(g.run('s.cells[around(s.pos)[0]].disarmed'),true);
 }
 {
  const g=battle(['frostgiant']);g.run("ENEMIES.find(d=>d.id==='frostgiant').mageResist=0;Math.random=()=>.999;castMagic(1,'halito',800)");

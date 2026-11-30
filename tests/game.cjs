@@ -74,17 +74,18 @@ while(timers.length){timers.shift()();run(`if(s.logs[0]==='敵を倒した。'){
 run(`
 s.enemy={boss:false,chestBattle:true,lootGold:0,units:[{id:'slime',uid:0,hp:1,rewarded:false},{id:'slime',uid:1,hp:1,rewarded:false}],target:0};s.members[1].known.push('mahalito');s.mp[1]=100;s.magicPlans[1]={id:'mahalito',target:0};s.commands=['guard','spell','guard'];attack();if(s.enemy!==null||s.commands.some(c=>c!=='fight')||s.magicPlans.some(Boolean))throw Error('spell reset');if(!enemySceneMarkup().includes('data-enemy-uid="0"')||enemySceneMarkup().includes('data-enemy-uid="1"'))throw Error('last battle representative before kill');
 `);
-let killsShown=0;
+let summaryShown=0;
 while(timers.length){
  timers.shift()();
- if(run("s.logs[0]==='敵を倒した。'")){
-  killsShown++;
-  const expected=killsShown===1 ? ['1'] : [];
-  const icons=[...run('enemySceneMarkup()').matchAll(/data-enemy-uid="(\d+)"/g)].map(m=>m[1]);
-  require('node:assert/strict').deepEqual(icons,expected,'group kill sequence');
+ if(run("s.logs[0]==='敵を倒した。'"))throw Error('individual kill log for column spell');
+ if(run("s.logs[0]==='不定形の列に24・24ダメージ！2体の不定形を倒した。'")){
+  summaryShown++;
+  if(run("enemySceneMarkup().includes('data-enemy-uid')"))throw Error('column kills not synchronized with summary');
+ }else if(!summaryShown&&run("!enemySceneMarkup().includes('data-enemy-uid=\"0\"')")){
+  throw Error('column removed before summary');
  }
 }
-if(killsShown!==2)throw Error('missing kill log');
+if(summaryShown!==1)throw Error('expected one column damage summary');
 run(`
 if(enemySceneMarkup().includes('data-enemy-uid'))throw Error('battle icons remain');
 var antidoteLog=coloredLog('○○は解毒剤を使った。');
@@ -93,6 +94,7 @@ if(!coloredLog('○○は解毒を唱えた。').includes('class="log-spell">解
 for(const item of [...WEAPONS,...MEDICINES])if(coloredLog(item.name)!==item.name)throw Error('item name color: '+item.name);
 var colored=coloredLog('戦士の攻撃。オーク戦士に12ダメージ。僧侶のHPが8回復した。');
 if(!colored.includes('class="log-ally">戦士</span>')||!colored.includes('class="log-enemy">オーク戦士</span>')||!colored.includes('class="log-damage">12ダメージ</span>')||!colored.includes('class="log-heal">8回復</span>'))throw Error('log colors');
+if(!coloredLog('不定形の列に24・24ダメージ！2体の不定形を倒した。').includes('class="log-damage">24・24ダメージ</span>'))throw Error('column damage log colors');
 if(coloredLog('<img src=x onerror=alert(1)>').includes('<img'))throw Error('log escaping');
 `);console.log('PASS single/group/last kill log synchronization, guard and spell reset, log colors and escaping');
 drain();run(`s.enemy=null;s.done=false;s.pendingBoss=null;s.pendingStairs=false;s.area='dungeon';s.floor=1;s.hp=s.members.map(m=>m.maxHP);s.ailments.forEach(a=>{a.poison=false;a.paralysis=0});s.cells.forEach(c=>{c.type='';c.trap=false;c.open=true;c.flag=false;delete c.chest});Math.random=()=>.99;`);

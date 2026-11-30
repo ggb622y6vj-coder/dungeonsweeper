@@ -106,7 +106,90 @@ function castMagic(i,id,t){
    log(`階段は第${quadrant}象限にある。`);
   }
  }
- else if(['damage','sleep','silence','debuff','death','threshold-death'].includes(x.effect)){let picked=s.enemy.units.find(e=>e.uid===t);let targets=s.enemy.units.filter(e=>e.hp>0&&(x.target==='all'||(x.target==='group'?rowKey(e)===rowKey(picked):e.uid===t)));for(let e of targets){let name=enemyDisplay(e);if(x.id==='nofice'||x.id==='mahaman'){if(x.id==='mahaman'){e.spellResistNullified=true;log(`${name}の呪文抵抗が無効になった。`)}else if(!e.spellResistReduced&&!e.spellResistNullified){e.spellResistReduced=true;log(`${name}の呪文抵抗が下がった。`)}else log(`${name}の呪文抵抗は変わらなかった。`);continue}if(resistsEnemySpell(e,x)){log(`${name}は呪文をはね返した！`);continue}if(flagSpell&&!flagsResolved){flagsResolved=true;if(flags.length)disarmSpellFlags(flags)}if(x.id==='flagdebuff2'&&!flags.length){log(`${name}には解除する旗付き罠がなく、効果がなかった。`);continue}if(x.effect==='damage'){let n=dice(...x.value).value;if(spellHalvedBy(x,e))n=Math.floor(n/2);if(surveyNumber>0&&surveyNumber%2===0)n=Math.floor(n*110/100);e.hp=Math.max(0,e.hp-n);log(`${name}に${n}ダメージ。`)}else if(x.effect==='sleep'||x.effect==='silence'){let chance=Math.max(0,Math.min(94,49+5*(s.members[i].level-monsterLevel(e))));if(!enemyDefinition(e.id).boss&&Math.random()*100<chance){if(x.effect==='silence'){e.silence=true;log(`${name}は沈黙した。`)}else{e.sleep=Math.max(e.sleep||0,2);log(`${name}は眠った。`)}}else log(`${name}には効かなかった。`)}else if(x.effect==='debuff'){e.acPenalty=Math.max(e.acPenalty||0,x.id==='flagdebuff2'?flags.length:x.value);log(`${name}の守りが弱まった。`)}else if(x.effect==='threshold-death'){if(thresholdDeathApplies(e,x.value))killByMagic(e);else log(`${name}には効かなかった。`)}else if(x.effect==='death'){if(!lakanitoApplies(e))log(`${name}には効かない！`);else if(Math.random()*100<Math.max(0,100-monsterLevel(e)*6))killByMagic(e);else log(`${name}は耐えた。`)}if(e.hp===0&&!e.rewarded)killReward(e)}}
+ else if(['damage','sleep','silence','debuff','death','threshold-death'].includes(x.effect)){
+  const picked=s.enemy.units.find(e=>e.uid===t);
+  const targets=s.enemy.units.filter(e=>e.hp>0&&(x.target==='all'||(x.target==='group'?rowKey(e)===rowKey(picked):e.uid===t)));
+  const summarizeDamage=x.effect==='damage'&&['group','all'].includes(x.target);
+  const columns=new Map();
+  if(summarizeDamage){
+   for(const group of enemyGroups()){
+    if(x.target==='all'||group.key===rowKey(picked)){
+     columns.set(group.key,{name:enemyDisplay(group.units[0]),reflections:[],hits:[],defeated:0});
+    }
+   }
+  }
+  // Summoned units can be interleaved with other rows. Keep the original roll order
+  // and apply each row's results to the log snapshot only when its summary appears.
+  const combat=summarizeDamage?structuredClone(s.enemy):null;
+  for(const e of targets){
+   const name=enemyDisplay(e),column=summarizeDamage?columns.get(rowKey(e)):null;
+   if(x.id==='nofice'||x.id==='mahaman'){
+    if(x.id==='mahaman'){e.spellResistNullified=true;log(`${name}の呪文抵抗が無効になった。`)}
+    else if(!e.spellResistReduced&&!e.spellResistNullified){e.spellResistReduced=true;log(`${name}の呪文抵抗が下がった。`)}
+    else log(`${name}の呪文抵抗は変わらなかった。`);
+    continue;
+   }
+   if(resistsEnemySpell(e,x)){
+    const text=`${name}は呪文をはね返した！`;
+    if(column)column.reflections.push(text);
+    else log(text);
+    continue;
+   }
+   if(flagSpell&&!flagsResolved){
+    flagsResolved=true;
+    if(flags.length){
+     // Disarming flags can log an elevator unlock before the first hit.
+     if(column)for(const text of column.reflections.splice(0))log(text);
+     disarmSpellFlags(flags);
+    }
+   }
+   if(x.id==='flagdebuff2'&&!flags.length){
+    log(`${name}には解除する旗付き罠がなく、効果がなかった。`);
+    continue;
+   }
+   if(x.effect==='damage'){
+    let n=dice(...x.value).value;
+    if(spellHalvedBy(x,e))n=Math.floor(n/2);
+    if(surveyNumber>0&&surveyNumber%2===0)n=Math.floor(n*110/100);
+    e.hp=Math.max(0,e.hp-n);
+    if(column){
+     if(n>0)column.hits.push({unit:e,damage:n});
+    }else log(`${name}に${n}ダメージ。`);
+   }else if(x.effect==='sleep'||x.effect==='silence'){
+    const chance=Math.max(0,Math.min(94,49+5*(s.members[i].level-monsterLevel(e))));
+    if(!enemyDefinition(e.id).boss&&Math.random()*100<chance){
+     if(x.effect==='silence'){e.silence=true;log(`${name}は沈黙した。`)}
+     else{e.sleep=Math.max(e.sleep||0,2);log(`${name}は眠った。`)}
+    }else log(`${name}には効かなかった。`);
+   }else if(x.effect==='debuff'){
+    e.acPenalty=Math.max(e.acPenalty||0,x.id==='flagdebuff2'?flags.length:x.value);
+    log(`${name}の守りが弱まった。`);
+   }else if(x.effect==='threshold-death'){
+    if(thresholdDeathApplies(e,x.value))killByMagic(e);
+    else log(`${name}には効かなかった。`);
+   }else if(x.effect==='death'){
+    if(!lakanitoApplies(e))log(`${name}には効かない！`);
+    else if(Math.random()*100<Math.max(0,100-monsterLevel(e)*6))killByMagic(e);
+    else log(`${name}は耐えた。`);
+   }
+   if(e.hp===0&&!e.rewarded){
+    killReward(e,!column);
+    if(column)column.defeated++;
+   }
+  }
+  for(const {name,reflections,hits,defeated} of columns.values()){
+   for(const text of reflections)log(text,{combat});
+   if(!hits.length)continue;
+   for(const {unit} of hits){
+    const shown=combat.units.find(e=>e.uid===unit.uid);
+    shown.hp=unit.hp;
+    shown.rewarded=unit.rewarded;
+   }
+   const damage=hits.map(hit=>hit.damage).join('・');
+   const ending=defeated>0?`！${defeated}体の${name}を倒した。`:'。';
+   log(`${name}の列に${damage}ダメージ${ending}`,{combat});
+  }
+ }
  else if(x.effect==='identifyfoe'){
   for(const group of enemyGroups()){
    const living=group.units.filter(e=>e.hp>0);
