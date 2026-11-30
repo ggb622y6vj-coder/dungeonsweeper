@@ -1,4 +1,4 @@
-"""068/147: elevator unlock dialog, picker image, hidden E on map/3D, and riding.
+"""068/147/157: elevator unlock dialog, picker image, hidden E on map/3D, and riding.
 Run: python3 tests/elevator-browser.py [http://localhost:8000/]  (server serving dist/)
 """
 import os, sys
@@ -52,9 +52,14 @@ with sync_playwright() as p:
             return image?.complete && image.naturalWidth === 48;
         }""")
         image_box = image.bounding_box()
+        heading_box = page.locator('#elevatorpick .dialoghead').bounding_box()
         floor_box = floor_buttons.bounding_box()
-        assert image_box and floor_box and image_box['y'] + image_box['height'] <= floor_box['y'], (image_box, floor_box)
         pb = page.locator('#elevatorpick').bounding_box(); assert pb['x'] >= 0 and pb['x'] + pb['width'] <= width, pb
+        assert image_box['width'] == image_box['height'] == 120, image_box
+        assert abs(image_box['x'] + image_box['width'] / 2 - (pb['x'] + pb['width'] / 2)) < 1, (image_box, pb)
+        assert image_box['y'] - (heading_box['y'] + heading_box['height']) >= 12, (image_box, heading_box)
+        assert floor_box['y'] - (image_box['y'] + image_box['height']) >= 12, (image_box, floor_box)
+        assert '#enemy-green' in image.evaluate('e => getComputedStyle(e).filter')
         page.screenshot(path=str(out / f'pick-{width}.png'))
         # Cancel (Escape key / tap ×), step back off; E now visible on the map and in 3D.
         if touch: page.locator('#elevatorcancel').tap()
@@ -84,12 +89,13 @@ with sync_playwright() as p:
         step()
         page.wait_for_selector('#elevatorpick[open]')
         assert page.locator('#elevatorpick [data-elevator-floor]').all_inner_texts() == ['地下1階']
+        assert '#enemy-blue' in image.evaluate('e => getComputedStyle(e).filter')
         if touch: page.keyboard.press('Enter')
         else: page.locator('[data-elevator-floor="1"]').click()
         page.wait_for_function('s.floor===1')
         assert page.evaluate(f"s.pos==={e}&&!s.pendingElevator")
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), 'horizontal scroll'
         assert not errors, errors
-        print(f'PASS elevator Chromium {width}px: unlock dialog, picker image, hidden E, map/3D E, {"tap/keyboard" if touch else "keyboard/mouse"} rides 1F→3F→1F; no JS errors')
+        print(f'PASS elevator Chromium {width}px: unlock dialog, 120px centered picker image with spacing and floor tint, hidden E, map/3D E, {"tap/keyboard" if touch else "keyboard/mouse"} rides 1F→3F→1F; no JS errors')
         ctx.close()
     browser.close()

@@ -192,3 +192,4 @@
 | 154 | 2026-11-30 | 呪文「識別」の判定を敵1体ごとから列ごとにし、ログも列ごとにまとめる | e732986 | [spec](specs/154-identifyfoe-per-column.md) | [実施](reports/154.md) |
 | 155 | 2026-11-30 | 行動確認で、列を指定する呪文も「呪文名 → N列」と出す | b8da83b | [spec](specs/155-command-review-spell-column.md) | [実施](reports/155.md) |
 | 156 | 2026-11-30 | 列全体へのダメージのログを列ごとに1行へまとめる | 557f519 | [spec](specs/156-column-damage-log-summary.md) | [実施](reports/156.md) |
+| 157 | 2026-12-01 | 昇降機の画像を120pxに小さくし、階のテーマ色に合わせる | （統合時に記録） | [spec](specs/157-elevator-image-size-tint.md) | [実施](reports/157.md) |

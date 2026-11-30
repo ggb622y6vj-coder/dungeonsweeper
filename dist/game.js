@@ -1197,7 +1197,12 @@ inventoryPartyUI();
 $('#levelclose').onclick=()=>$('#leveldialog').close();
 $('#templecarryok').onclick=()=>$('#templecarrydialog').close();$('#templecarrydialog').addEventListener('close',()=>{s.templeReport=[];save();if(s.templeReportFromLoad){delete s.templeReportFromLoad;save()}else showLevelReport()});
 
-function renderElevatorDialogs(){if(s.area!=='dungeon'){s.pendingElevator=false;s.elevatorNotice=null;return}if(s.elevatorNotice&&!s.pendingFountain&&!logBusy()&&!s.enemy&&!visibleCombat()&&!s.done&&!$('#elevatordialog').open){$('#elevatormessage').textContent=s.elevatorNotice;s.elevatorNotice=null;$('#elevatordialog').showModal()}if(s.pendingElevator&&!$('#elevatorpick').open&&!$('#elevatordialog').open){renderElevatorPick();$('#elevatorpick').showModal()}}
+function renderElevatorDialogs(){
+ if(s.area!=='dungeon'){s.pendingElevator=false;s.elevatorNotice=null;return}
+ $('#elevatorpick img').style.filter=`url(#enemy-${currentFloorTheme})`;
+ if(s.elevatorNotice&&!s.pendingFountain&&!logBusy()&&!s.enemy&&!visibleCombat()&&!s.done&&!$('#elevatordialog').open){$('#elevatormessage').textContent=s.elevatorNotice;s.elevatorNotice=null;$('#elevatordialog').showModal()}
+ if(s.pendingElevator&&!$('#elevatorpick').open&&!$('#elevatordialog').open){renderElevatorPick();$('#elevatorpick').showModal()}
+}
 function renderElevatorPick(){const root=$('#elevatorchoices');root.replaceChildren();for(const n of s.elevatorFloors.filter(n=>n!==s.floor)){const b=document.createElement('button');b.textContent=`地下${n}階`;b.setAttribute('data-elevator-floor',n);if(!root.children.length)b.setAttribute('data-key-default','');b.onclick=()=>{ $('#elevatorpick').close();travelElevator(n)};root.append(b)}if(!root.children.length){const p=document.createElement('p');p.textContent='移動できる階はありません。';root.append(p)} }
 $('#elevatorok').onclick=()=>$('#elevatordialog').close();$('#elevatorcancel').onclick=()=>$('#elevatorpick').close();$('#elevatorpick').addEventListener('click',e=>{if(e.target===$('#elevatorpick'))$('#elevatorpick').close()});$('#elevatorpick').addEventListener('close',()=>{if(s.pendingElevator){s.pendingElevator=false;render()}});
 

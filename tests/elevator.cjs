@@ -89,7 +89,9 @@ assert.equal(g.run('s.cells[s.start].open'),true);assert.equal(g.run('s.pendingS
  assert.equal(same.run('s.pos===s.start&&s.cells[s.pos].open'),true);}
 // Save mid-choice reopens the picker after reload instead of locking the party.
 g.run("s.pendingStairs=false;s.pendingElevator=true;save()");const re=game(g.run("localStorage.getItem('ash-v1')"));re.run('render()');
-assert.equal(re.run("$('#elevatorpick').open"),true);re.run("$('#elevatorcancel').onclick();s.pendingElevator=false;render()");assert.equal(re.run('s.pendingElevator'),false);
+assert.equal(re.run("$('#elevatorpick').open"),true);
+assert.equal(re.run("$('#elevatorpick img').style.filter"),'url(#enemy-blue)');
+re.run("$('#elevatorcancel').onclick();s.pendingElevator=false;render()");assert.equal(re.run('s.pendingElevator'),false);
 // 6. Legacy save without elevatorFloors loads as [].
 const legacy=J(g,'rosterSaveState()');delete legacy.elevatorFloors;const old=game(JSON.stringify(legacy));old.run('render()');assert.deepEqual(J(old,'s.elevatorFloors'),[]);
 // 077: saved stairs (both directions) and elevator arrivals log exactly once.
@@ -112,11 +114,12 @@ function arrival(g,code,floor,fresh=false){
  lift.run('s.logs=[];travelElevator(3);travelElevator(2)');lift.drain();
  assert.equal(lift.run('s.logs.length'),0,'same or locked floor has no arrival');
 }
-// 077: render centrally derives every band, including town at a deep saved floor.
+// 077/157: render derives every theme band and applies its filter to the picker image.
 {const theme=setup(179);
  for(const [floor,band] of [[1,'green'],[2,'blue'],[3,'blue'],[4,'yellow'],[5,'yellow'],[6,'orange'],[7,'orange'],[8,'red'],[9,'red'],[10,'purple']]){
   theme.run(`s.floor=${floor};render()`);
   assert.equal(theme.run("$('body').attributes['data-floor-theme']"),band);
+  assert.equal(theme.run("$('#elevatorpick img').style.filter"),`url(#enemy-${band})`);
  }
  theme.run("s.area='town';render()");
  assert.equal(theme.run("$('body').attributes['data-floor-theme']"),'green');
