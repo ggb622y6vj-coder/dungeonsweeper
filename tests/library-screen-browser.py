@@ -84,6 +84,22 @@ with sync_playwright() as p:
         assert columns == (2 if width == 1280 else 1), columns
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
 
+        # 160 card tidy-up: seen-only facts sit beside the sprite, unknown cards recede,
+        # cards that open the detail window show a chevron, and stat cells line up.
+        sprite_right = wolf.locator('.library-sprite').bounding_box()
+        assert wolf.locator('dl').bounding_box()['x'] >= sprite_right['x'] + sprite_right['width'], 'facts beside the sprite'
+        assert wolf.locator('dl').evaluate("e=>getComputedStyle(e).gridTemplateColumns.split(' ').length") == 2
+        assert goblin.evaluate('e=>getComputedStyle(e).borderTopStyle') == 'dashed'
+        assert slime.evaluate("e=>getComputedStyle(e,'::after').content") == '"›"'
+        assert wolf.evaluate("e=>getComputedStyle(e,'::after').content") in ('none', 'normal')
+        known_rights = page.locator('#librarybody [data-status="known"] h4 > .library-monster-stats').evaluate_all(
+            'es=>es.map(e=>{const s=e.getBoundingClientRect(),c=e.closest(".library-entry").getBoundingClientRect();return Math.round(c.right-s.right)})')
+        if width == 1280:
+            assert len(set(known_rights)) == 1, known_rights
+            rows = page.locator('#librarybody .library-entry').evaluate_all(
+                'es=>es.slice(0,2).map(e=>Math.round(e.getBoundingClientRect().height))')
+            assert rows[0] == rows[1], rows
+
         detail = page.locator('#librarydetaildialog')
         prev, next_monster = detail.locator('#librarydetailprev'), detail.locator('#librarydetailnext')
         for unknown in (wolf, goblin):
@@ -97,11 +113,18 @@ with sync_playwright() as p:
         assert detail.is_visible()
         assert detail.locator('button').all_inner_texts() == ['<', '>']
         assert prev.is_disabled() and next_monster.is_enabled()
+        position = detail.locator('#librarydetailposition')
+        assert position.inner_text() == '1 / 2'
+        assert detail.bounding_box()['width'] <= min(640, width * .94) + 1
+        rule = detail.locator('dl').bounding_box()
+        body = detail.locator('#librarydetailbody').bounding_box()
+        assert abs(rule['width'] - body['width']) <= 1, (rule, body)
         assert prev.bounding_box()['x'] < detail.locator('#librarydetailbody').bounding_box()['x'] < next_monster.bounding_box()['x']
         detail.locator('h2').click()
         assert detail.is_visible()
         next_monster.click()
         assert detail.locator('h2').evaluate('e=>e.firstChild.textContent') == facts['succubus']['name']
+        assert position.inner_text() == '2 / 2'
         assert prev.is_enabled() and next_monster.is_disabled()
         prev.click()
         assert detail.locator('h2').evaluate('e=>e.firstChild.textContent') == facts['slime']['name']

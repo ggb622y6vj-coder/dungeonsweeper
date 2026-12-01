@@ -263,6 +263,7 @@ function libraryUI() {
   function renderDetail(index) {
     detailIndex = index;
     detailBody.replaceChildren(card(detailEntries[index], true));
+    $('#librarydetailposition').textContent = `${index + 1} / ${detailEntries.length}`;
     const focused = document.activeElement;
     detailPrev.disabled = index === 0;
     detailNext.disabled = index === detailEntries.length - 1;
