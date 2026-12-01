@@ -453,11 +453,12 @@ header{padding-bottom:12px}
 #librarybody [aria-haspopup="dialog"]:hover{border-color:var(--gold)}
 #librarybody[data-category="monsters"] .library-entry{grid-template-columns:96px minmax(0,1fr)}
 #librarybody[data-category="monsters"] .library-sprite{grid-row:1/span 2}
-.library-entry[data-status="unknown"]{background:transparent;color:var(--green-79);border-style:dashed}
+.library-entry[data-status="unknown"]{background:transparent;color:var(--green-79)}
+#librarybody[data-category="monsters"] .library-entry[data-status="unknown"]{border-style:dashed}
 .library-title{min-width:0}
 .library-entry :is(h4,h2){margin:0;font-size:15px}
 .library-entry :is(h4,h2):has(> .library-monster-stats){display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 8px}
-.library-monster-stats{display:grid;grid-template-columns:repeat(3,minmax(0,max-content));max-width:100%;gap:6px;font-size:12px;line-height:1.4;color:var(--gold-88);font-weight:400}
+.library-monster-stats{display:grid;grid-template-columns:repeat(3,minmax(0,max-content));max-width:100%;margin-inline-start:auto;gap:6px;font-size:12px;line-height:1.4;color:var(--gold-88);font-weight:400}
 .library-monster-stat{display:grid;align-content:start;gap:2px;min-width:52px;padding:4px 6px;border:1px solid var(--line);border-radius:4px;background:var(--gray-28);text-align:center}
 .library-monster-stat-label{color:var(--green-79)}
 .library-subtext{display:block;margin-top:2px;font-size:12px;color:var(--green-79);font-weight:400;letter-spacing:0}

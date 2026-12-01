@@ -177,6 +177,8 @@ with sync_playwright() as p:
         assert page.locator('#librarysearch').input_value() == '' and page.url.endswith('#tab=items')
         html = page.locator('#librarybody').inner_html()
         assert 'cursedHelm' not in html and 'item-holysword' not in html
+        unknown_item = page.locator('#librarybody .library-entry[data-status="unknown"]').first
+        assert unknown_item.evaluate('e=>getComputedStyle(e).borderTopStyle') == 'solid'
         show(page, 'items', cls='1', status='known')
         assert keys(page) == page.evaluate("['sword','healingPotion'].filter(id=>weapon(id).classes.includes(1)).map(id=>'item-'+id)")
         assert len(keys(page)) > 0
@@ -186,6 +188,8 @@ with sync_playwright() as p:
         show(page, 'spells', job='2', status='')
         assert page.locator('#librarybody h3').all_inner_texts()[0] == '僧侶 Lv.1'
         assert page.locator('#librarybody .library-entry').count() == page.evaluate('MAGIC.filter(x=>x.job===2).length')
+        unknown_spell = page.locator('#librarybody .library-entry[data-status="unknown"]').first
+        assert unknown_spell.evaluate('e=>getComputedStyle(e).borderTopStyle') == 'solid'
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
         page.screenshot(path=str(OUT / f'spells-{width}.png'))
 
@@ -246,4 +250,26 @@ with sync_playwright() as p:
         print(f'PASS library screen Chromium {width}px: live catalog, concealed search, sprites, layout, '
               'monster detail navigation/dismissal, tab/filter restore, keyboard isolation, and focus on return')
         context.close()
+
+    # At 840px, the bat's stats wrap to a separate row and still align with the heading's right edge.
+    page = browser.new_page(viewport={'width': 840, 'height': 900})
+    page.goto(URL)
+    page.evaluate("s.library.monsters.bat = {identified: true, seen: true, count: 0}")
+    open_library(page)
+    heading = page.locator('#librarybody [data-library-entry="monster-bat"] h4')
+    edges = heading.evaluate('''heading => {
+        const name = document.createRange();
+        name.selectNode(heading.firstChild);
+        const stats = heading.querySelector('.library-monster-stats').getBoundingClientRect();
+        return {
+            nameBottom: name.getBoundingClientRect().bottom,
+            statsTop: stats.top,
+            statsRight: stats.right,
+            headingRight: heading.getBoundingClientRect().right,
+        };
+    }''')
+    assert edges['statsTop'] >= edges['nameBottom'], edges
+    assert abs(edges['statsRight'] - edges['headingRight']) <= 1, edges
+    print('PASS library screen Chromium 840px: wrapped monster stats align with the heading right edge')
+    page.close()
     browser.close()
