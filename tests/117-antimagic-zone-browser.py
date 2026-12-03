@@ -241,7 +241,7 @@ with sync_playwright() as p:
 
         logs = page.evaluate('s.logs')
         # 闇の司祭は仲間呼び10%の次に詠唱50%。魔法使い系の誘睡を選ぶ。
-        assert monster_action(page, [.25, 0, .99, .99])
+        assert monster_action(page, [.25, 0, .99, .99, .99])
         page.wait_for_function('!logBusy()')
         assert page.evaluate('s.logs') == [NEGATED, *logs]
         assert page.evaluate('s.hp') == before['hp']
@@ -255,7 +255,7 @@ with sync_playwright() as p:
         assert page.evaluate('s.enemy.units.length') == 2
         page.evaluate('() => { s.pos = 39; s.enemy.units[0].silence = false; render(); }')
         logs = page.evaluate('s.logs')
-        assert monster_action(page, [.25, 0, .99, .99])
+        assert monster_action(page, [.25, 0, .99, .99, .99])
         page.wait_for_function('!logBusy()')
         assert page.evaluate('s.logs[2]') == '闇の司祭は誘睡を唱えた。'
         assert page.evaluate('s.logs.slice(3)') == logs

@@ -18,10 +18,10 @@ function battle(g) {
 function step(g){g.run('clearTimeout(logTimer);logTimer=null;pumpLog()')}
 function stone(g,name='B'){g.run(`afflict(index('${name}'),'stone');autoReorderParty('test')`);g.drain()}
 
-// All four CSV-generated definitions; retain the evil eye's existing paralysis.
+// All five CSV-generated definitions; retain the evil eye's existing paralysis.
 {
  const g=party();
- for(const [name,chance] of [['ガーゴイル',.05],['岩石の巨人',.08],['邪眼',.1],['地震雲',.05],['サッキュバス',.05]]){
+ for(const [name,chance] of [['ガーゴイル',.05],['岩石の巨人',.08],['邪眼',.1],['地震雲',.05],['サッキュバス',.1]]){
   const d=json(g,`ENEMIES.find(d=>d.name==='${name}')`);
   assert.equal(d.statuses.find(a=>a.type==='stone')?.chance,chance,name);
   assert.ok(g.run(`libraryMonsterAbilities(enemyDefinition('${d.id}')).some(({label,kind})=>label==='石化'&&kind==='stone')`));

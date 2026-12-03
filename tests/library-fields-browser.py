@@ -93,15 +93,15 @@ with sync_playwright() as p:
         assert page.locator('#librarybody .library-entry').count() == expected_count
         assert '%' not in page.locator('#librarybody').inner_text()
         assert page.locator('.library-chance').count() == 0
-        assert [t.inner_text() for t in tags('daidaraboti').all()] == ['麻痺', '後衛攻撃', '炎半減', '氷半減']
-        fire_resist = tags('daidaraboti').nth(2).evaluate(STYLE)
-        ice_resist = tags('daidaraboti').nth(3).evaluate(STYLE)
+        assert [t.inner_text() for t in tags('daidaraboti').all()] == ['麻痺', '後衛攻撃', '自動回復', '炎半減', '氷半減']
+        fire_resist = tags('daidaraboti').nth(3).evaluate(STYLE)
+        ice_resist = tags('daidaraboti').nth(4).evaluate(STYLE)
         fire = tags('kashadokuro').filter(has_text='炎のブレス')
         assert fire.get_attribute('class') == 'ailment-tag ailment-fire'
         assert fire.evaluate(STYLE) == fire_resist and fire_resist != ice_resist
-        assert tags('daidaraboti').nth(3).get_attribute('class') == 'ailment-tag ailment-ice'
+        assert tags('daidaraboti').nth(4).get_attribute('class') == 'ailment-tag ailment-ice'
         assert tags('watcher').filter(has_text='氷のブレス').evaluate(STYLE) == ice_resist
-        for key in ('watcher', 'blob', 'rafflesia'):
+        for key in ('watcher', 'blob', 'rafflesia', 'daidaraboti'):
             regen = tags(key).filter(has_text='自動回復')
             assert regen.count() == 1 and regen.inner_text() == '自動回復'
             red, green, blue = regen.evaluate(r'e => getComputedStyle(e).color.match(/\d+/g).map(Number)')
@@ -133,7 +133,7 @@ with sync_playwright() as p:
         page.locator('[data-library-entry="monster-daidaraboti"]').click()
         assert detail.is_visible()
         assert detail.locator('dt').all_inner_texts() == ORDER
-        assert detail.locator('.ailment-tag').count() == 4
+        assert detail.locator('.ailment-tag').count() == 5
         page.screenshot(path=str(output / f'detail-{width}.png'))
         assert not errors, errors
         print(f'PASS library-fields Chromium {width}px: order, nF, CSV values, tags/colours, wrap, legacy firstFloor; no JS errors')

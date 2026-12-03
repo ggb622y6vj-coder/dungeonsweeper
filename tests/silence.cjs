@@ -18,11 +18,11 @@ const json = (g, code) => JSON.parse(g.run(`JSON.stringify(${code})`));
 {
  const g=party();
  assert.deepEqual(json(g,"[magic('montino').job,magic('montino').level,magic('montino').mp,magic('montino').where,magic('montino').target]"),[2,3,4,'battle','group']);
- for(const [id,mage,priest,chance] of [['darkpriest',2,2,.5],['witch',0,3,.5],['kitousha3',0,3,.7],['stonegiant',0,4,.5]]) {
+ for(const [id,mage,priest,chance] of [['darkpriest',3,3,.5],['witch',0,3,.5],['kitousha3',0,5,.7],['stonegiant',0,4,.5]]) {
   assert.equal(g.run(`enemyDefinition('${id}').spell`),chance);
   assert.deepEqual(json(g,`[enemyDefinition('${id}').mageSpellLevel,enemyDefinition('${id}').priestSpellLevel]`),[mage,priest]);
  }
- assert.equal(g.run("ENEMIES.filter(d=>d.priestSpellLevel>=magic('montino').level).length"),3);
+ assert.equal(g.run("ENEMIES.filter(d=>d.priestSpellLevel>=magic('montino').level).length"),5);
  assert.equal(g.run("libraryMonsterFacts(enemyDefinition('darkpriest'),{count:1}).find(([k])=>k==='詠唱率')[1]"),'50%');
  g.run("afflict(0,'silence')");
  assert.equal(g.run('s.ailments[0].silence'),3);
@@ -99,6 +99,7 @@ for(const end of ['win','enemy-flee','escape','defeat','town']) {
 {
  const g=party(undefined,'kitousha3');
  g.run(`s.members[1].status='stone';s.hp[2]=0;s.members[2].status='dead';
+  groupSpellLevels(s.enemy.units[0]).priest=3;
   var rolls=[.25,0,0,.99,.99,0,.99,.99];Math.random=()=>rolls.shift()??.99;
   monsterAction(s.enemy.units[0],s.commands);`);
  assert.deepEqual(json(g,'s.ailments.map(a=>a.silence)'),[0,0,0,0,3,0]);

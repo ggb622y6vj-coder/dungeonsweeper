@@ -192,7 +192,8 @@ console.log('PASS library: complete catalog, floor order, labyrinth lord mark, o
  g.run(`s.library.monsters = {
   slime:{identified:true},wolf:{seen:true},evileye:{identified:true},kashadokuro:{identified:true},
   watcher:{identified:true},blob:{identified:true},rafflesia:{seen:true},reaper:{identified:true},labyrinthlord:{identified:true},
-  poisonslime:{identified:true},poisongiant:{identified:true}
+  poisonslime:{identified:true},poisongiant:{identified:true},highmage:{identified:true},minogate:{identified:true},
+  wight:{identified:true},daidaraboti:{identified:true},fleshgolem:{identified:true}
  };
  var guardian=ENEMIES.find(d=>d.boss&&d.id!=='labyrinthlord');
  s.library.monsters[guardian.id]={identified:true};
@@ -224,6 +225,9 @@ console.log('PASS library: complete catalog, floor order, labyrinth lord mark, o
  const monsterHeading=children=>children[0].children[0].children[0];
  assert.equal(monsterHeading(title(g.run('guardian.id'))).textContent,g.run('guardian.name'));
  assert.equal(monsterHeading(title('labyrinthlord')).textContent,g.run("enemyDefinition('labyrinthlord').name"));
+ for(const [id,name] of [['highmage','ハイメイジ'],['minogate','ミノタウロス'],['wight','ワイト']]){
+  assert.equal(monsterHeading(title(id)).textContent,name);
+ }
  const tags=id=>{
   const [row,abilities]=title(id);
   assert.deepEqual(row.children.map(e=>e.className),['library-monster-name','library-monster-stats']);
@@ -235,7 +239,9 @@ console.log('PASS library: complete catalog, floor order, labyrinth lord mark, o
  assert.deepEqual(tags('evileye'),[['麻痺','ailment-tag ailment-paralysis'],['石化','ailment-tag ailment-stone'],['後衛攻撃','ailment-tag ailment-other']]);
  assert.deepEqual(tags('kashadokuro'),[['炎のブレス','ailment-tag ailment-fire'],['炎半減','ailment-tag ailment-fire']]);
  assert.deepEqual(tags('watcher')[0],['氷のブレス','ailment-tag ailment-ice']);
- for(const id of ['watcher','blob'])assert.deepEqual(tags(id).filter(([label])=>label==='自動回復'),[['自動回復','ailment-tag ailment-regen']]);
+ for(const id of ['watcher','blob','daidaraboti','fleshgolem']){
+  assert.deepEqual(tags(id).filter(([label])=>label.startsWith('自動回復')),[['自動回復','ailment-tag ailment-regen']]);
+ }
  assert.deepEqual(title('rafflesia').map(e=>[e.tagName,e.textContent]),[['H4','巨大な花']]);
  assert.ok(tags('reaper').some(([label,cls])=>label==='即死'&&cls==='ailment-tag ailment-dead'));
  assert.ok(tags('reaper').some(([label,cls])=>label==='毒無効'&&cls==='ailment-tag ailment-poison-resist'));

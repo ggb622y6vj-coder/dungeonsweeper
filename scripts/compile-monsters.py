@@ -56,8 +56,8 @@ ids={
   "鉄の番人": "iron",
   "テラー": "terror",
   "地獄の獄卒": "watcher",
-  "オーガ": "ogre", "ゾンビ": "zombie", "ハーピー": "harpy", "大毒蛇": "viper", "鎧蟻": "armorant", "闇の司祭": "darkpriest", "迷宮の妖術師": "sorcerer", "ガーゴイル": "gargoyle", "牛頭の門番": "minogate",
-  "墓所の亡者": "wight", "トロル": "troll", "人狼": "werewolf", "大蠍": "scorpion", "忍びの者": "ninja", "高位の魔術師": "highmage", "サラマンダー": "salamander", "ブロブ": "blob", "屍術師": "necromancer",
+  "オーガ": "ogre", "ゾンビ": "zombie", "ハーピー": "harpy", "大毒蛇": "viper", "鎧蟻": "armorant", "闇の司祭": "darkpriest", "迷宮の妖術師": "sorcerer", "ガーゴイル": "gargoyle", "ミノタウロス": "minogate",
+  "ワイト": "wight", "トロル": "troll", "人狼": "werewolf", "大蠍": "scorpion", "忍びの者": "ninja", "ハイメイジ": "highmage", "サラマンダー": "salamander", "ブロブ": "blob", "屍術師": "necromancer",
   "霧の幽霊": "wraith", "岩石の巨人": "stonegiant", "キメラ": "chimera", "闇の騎士": "darkknight", "猛毒タケ": "fungus", "ダークエルフ": "darkelf", "吸血蝙蝠": "vampbat", "吸血鬼": "vampire",
   "毒竜": "gasdragon", "牛頭の戦士": "minotaur", "肉の巨像": "fleshgolem", "忍びの頭目": "ninjachief", "死霊魔導士": "deathmage", "地獄の犬": "hellhound", "這い寄る大蟲": "crawler", "双頭の巨人": "ettin",
   "レッサーデーモン": "lesserdemon", "雷竜": "bluedragon", "死の騎士": "deathknight", "魔女": "witch", "多頭竜": "hydra", "影の暗殺者": "assassin", "邪眼": "evileye", "魔将軍": "demongeneral",
@@ -90,12 +90,12 @@ for r in rows:
   resist_values.append(int(value)/100)
  d=dict(id=id,name=r['確定名'],unknown=r['不確定名'],floor=floors[0],floors=floors,level=int(r['Lv']),hp=dice(r['HP']),ac=int(r['AC']),hit=int(r['命中補正']),attack=dice(r['物理ダメージ']),xp=float(r['経験値']),groupSize=group,gold=dice(r['金貨']),race=r['種族'],mageResist=resist_values[0],priestResist=resist_values[1],swings=int(r['攻撃回数']),rear=r['後衛攻撃']=='可',flee=pct(r['逃走']),summon=pct(r['仲間呼び']),steal=pct(r['アイテム奪取']),drain=pct(r['Lv吸収']),death=pct(r['即死']),statuses=[{'type':{'毒':'poison','麻痺':'paralysis','石化':'stone','恐怖':'fear'}[name],'chance':int(p)/100} for name,p in re.findall(r'(毒|麻痺|石化|恐怖)/命中時(\d+)%',r['状態異常'])],resistance=r['耐性'],boss=id in BOSSES,icon='♛' if id in BOSSES else '◈')
  regen=r['自動回復']
- assert regen in ('なし','1'), f"Invalid 自動回復 for {id}: {regen!r}"
- if regen=='1':
-  d['regen']=1
+ if regen!='なし':
+  assert re.fullmatch(r'0*[1-9][0-9]*',regen), f"Invalid 自動回復 for {id}: {regen!r}"
+  d['regen']=int(regen)
  assert not d['boss'] or len(floors)==1, f"Guardian must have exactly one floor: {id}"
  m=re.search(r'列上限(\d+)体',r['仲間呼び']);d['summonCap']=int(m[1]) if m else 4
- d['breath']=None if r['ブレス']=='なし' else {'element':r['ブレス'].split('/')[0],'dice':dice(r['ブレス'].split('/')[2]),'chance':pct(r['ブレス'].split('/')[-1])}
+ d['breath']=None if r['ブレス'] in ('','なし') else {'element':r['ブレス'].split('/')[0],'dice':dice(r['ブレス'].split('/')[2]),'chance':pct(r['ブレス'].split('/')[-1])}
  if d['breath']:
   effect=re.fullmatch(r'(.+)\(命中時(\d+)%で(毒|麻痺)状態にする\)',d['breath']['element'])
   if effect:

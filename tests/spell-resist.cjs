@@ -114,9 +114,12 @@ for(const [id,effect,job,target] of [['halito','damage',1,800],['katino','sleep'
 }
 {
  const g=battle(['cathuman2']);
- g.run("Math.random=()=>.999999;castMagic(1,'halito',800);castMagic(2,'lorto',800)");
+ g.run("Math.random=()=>.899999;castMagic(1,'halito',800);castMagic(2,'lorto',800)");
  assert.equal(g.run('s.enemy.units[0].hp'),999);
  assert.equal(json(g,'logQueue.map(e=>e.text)').filter(t=>t==='人間チシャ猫は呪文をはね返した！').length,2);
+ g.run("Math.random=()=>.9;castMagic(1,'halito',800)");
+ const hp=g.run('s.enemy.units[0].hp');assert(hp<999);
+ g.run("castMagic(2,'lorto',800)");assert(g.run('s.enemy.units[0].hp')<hp);
 }
 {
  const g=battle(['cathuman']);

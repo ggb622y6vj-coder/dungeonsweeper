@@ -29,7 +29,7 @@ for (const [name, breath] of [['火トンボ', '炎/全体/2d6/60%'], ['ゴヅ�
   assert.equal(rows.get(name)[14], breath, `${name} breath remains unchanged`);
 }
 for (const [name, id, expected] of [
-  ['サッキュバス','succubus',{floor:9,floors:[9,10],level:12,hp:[10,7,8],ac:1,hit:11,attack:[2,10,0],xp:1000,groupSize:[1,2],gold:[10,8,30],race:'悪魔',swings:1,rear:false,statuses:[{type:'stone',chance:.05}],summon:.1,summonCap:3,resistance:'なし',boss:false,icon:'♜'}],
+  ['サッキュバス','succubus',{floor:9,floors:[9,10],level:12,hp:[10,7,8],ac:1,hit:11,attack:[2,10,0],xp:1000,groupSize:[1,2],gold:[10,8,30],race:'悪魔',swings:1,rear:false,statuses:[{type:'stone',chance:.1}],summon:.1,summonCap:3,resistance:'なし',boss:false,icon:'♜'}],
   ['ダイダラボチ','daidaraboti',{floor:9,floors:[9,10],level:10,hp:[15,10,0],ac:-3,hit:12,attack:[5,9,0],xp:4500,groupSize:[1,1],gold:[10,8,80],race:'人型',swings:2,rear:true,statuses:[{type:'paralysis',chance:.2}],resistance:'炎半減・氷半減',boss:false,icon:'♟'}],
 ]) {
   const fields=rows.get(name); assert.ok(fields,`${name} CSV exists`);

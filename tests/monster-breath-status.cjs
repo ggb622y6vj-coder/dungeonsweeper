@@ -35,4 +35,15 @@ for(const [id,element,type,chance,label] of [
  assert.equal(g.run('s.hp.join()'),'100,100');
  assert.deepEqual(JSON.parse(g.run('JSON.stringify(s.ailments.map(a=>!!a.paralysis))')),[true,true]);
 }
-console.log('PASS breath statuses: individual probability boundaries, death/stone exclusion, normal logs and library display');
+{
+ const g=game(null,()=>.1);createParty(g,[0,2]);g.drain();
+ assert.equal(g.run("enemyDefinition('fiendhound').breath"),null);
+ g.run(`s.area='dungeon';
+  s.enemy={units:[{...makeEnemy('fiendhound',0),identified:true}],flagEffect:{}};
+  s.hp=[100,100];hits=()=>true;
+  enemyTurn(s.commands);`);
+ assert.equal(g.run('s.hp.join()'),'98,100');
+ assert.equal(g.run('s.ailments[0].fear'),3);
+ assert.equal(g.run("logQueue.some(entry=>entry.text.includes('ブレス'))"),false);
+}
+console.log('PASS breath statuses and fiendhound physical attack: probability boundaries, normal logs and library display');

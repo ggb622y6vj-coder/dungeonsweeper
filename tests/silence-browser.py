@@ -82,7 +82,7 @@ with sync_playwright() as p:
         seed(page)
 
         open_library(page)
-        for name, levels, chance in (('闇の司祭', '2／2', 50), ('魔女', '0／3', 50)):
+        for name, levels, chance in (('闇の司祭', '3／3', 50), ('魔女', '0／3', 50)):
             key, floor = page.evaluate('''name=>{
                 const enemy=ENEMIES.find(d=>d.name===name);
                 return [enemy.id, enemy.floors[0]];
@@ -106,6 +106,7 @@ with sync_playwright() as p:
           s.cells.forEach(c=>{c.flag=false;delete c.chest});
           s.enemy={dataVersion:1,units:[{...makeEnemy('kitousha3',91),row:17,hp:999,identified:true}],
             initiative:'normal',flagEffect:{}};
+          groupSpellLevels(s.enemy.units[0]).priest=3;
           s.commands=s.members.map(()=>'guard');s.attackRows=s.members.map(()=>17);
           resetCommandEntry();render();''')
 

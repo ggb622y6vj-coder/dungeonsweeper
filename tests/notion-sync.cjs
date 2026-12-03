@@ -26,7 +26,7 @@ function notionMonster(r){
     else if((m=/^アイテム奪取(\d+)%$/.exec(part)))o.steal=pct(m[1]);
     else if((m=/^Lv吸収(\d+)%$/.exec(part)))o.drain=pct(m[1]);
     else if((m=/^即死(\d+)%$/.exec(part)))o.death=pct(m[1]);
-    else if(part==='自動回復1')o.regen=1;
+    else if((m=/^自動回復(0*[1-9][0-9]*)$/.exec(part)))o.regen=+m[1];
     else if(/^(毒無効|炎半減|氷半減)$/.test(part))o.resist.push(part);
     else if((m=/^ブレス\s*(\{.*\})$/.exec(part))){o.breath=JSON.parse(m[1]);const effect=/^(.+)[(（]命中時(\d+)[%％]で(毒|麻痺)状態にする[)）]$/.exec(o.breath.element);if(effect){o.breath.element=effect[1];o.breath.statuses=[{type:STATUS[effect[3]],chance:pct(effect[2])}]}}
     else diffs.push(`${r['userDefined:ID']}: unparsed 特殊 "${part}"`);

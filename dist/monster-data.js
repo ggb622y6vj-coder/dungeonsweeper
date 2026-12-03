@@ -1772,7 +1772,7 @@ const ENEMIES=[
       ],
       "chance": 0.6
     },
-    "mageSpellLevel": 2,
+    "mageSpellLevel": 5,
     "priestSpellLevel": 0,
     "spell": 0.3,
     "partnerId": null,
@@ -2102,8 +2102,8 @@ const ENEMIES=[
     "icon": "♟",
     "summonCap": 4,
     "breath": null,
-    "mageSpellLevel": 2,
-    "priestSpellLevel": 2,
+    "mageSpellLevel": 3,
+    "priestSpellLevel": 3,
     "spell": 0.5,
     "partnerId": "zombie",
     "partnerRate": 0.6
@@ -2155,7 +2155,7 @@ const ENEMIES=[
     "icon": "♟",
     "summonCap": 4,
     "breath": null,
-    "mageSpellLevel": 3,
+    "mageSpellLevel": 4,
     "priestSpellLevel": 0,
     "spell": 0.5,
     "partnerId": "poltergeist",
@@ -2221,7 +2221,7 @@ const ENEMIES=[
   },
   {
     "id": "minogate",
-    "name": "牛頭の門番",
+    "name": "ミノタウロス",
     "unknown": "巨大な人影",
     "floor": 4,
     "floors": [
@@ -2274,7 +2274,7 @@ const ENEMIES=[
   },
   {
     "id": "wight",
-    "name": "墓所の亡者",
+    "name": "ワイト",
     "unknown": "動く死体",
     "floor": 5,
     "floors": [
@@ -2428,7 +2428,7 @@ const ENEMIES=[
     "mageSpellLevel": 0,
     "priestSpellLevel": 0,
     "spell": 0.0,
-    "partnerId": "namakubi",
+    "partnerId": "blob",
     "partnerRate": 0.6
   },
   {
@@ -2548,7 +2548,7 @@ const ENEMIES=[
   },
   {
     "id": "highmage",
-    "name": "高位の魔術師",
+    "name": "ハイメイジ",
     "unknown": "杖を持つ人影",
     "floor": 5,
     "floors": [
@@ -3113,7 +3113,7 @@ const ENEMIES=[
     "breath": null,
     "mageSpellLevel": 5,
     "priestSpellLevel": 0,
-    "spell": 0.25,
+    "spell": 0.5,
     "partnerId": "zombie",
     "partnerRate": 0.8
   },
@@ -3387,6 +3387,7 @@ const ENEMIES=[
     "resistance": "毒無効",
     "boss": false,
     "icon": "◆",
+    "regen": 3,
     "summonCap": 4,
     "breath": null,
     "mageSpellLevel": 0,
@@ -4171,6 +4172,7 @@ const ENEMIES=[
     "resistance": "なし",
     "boss": false,
     "icon": "♜",
+    "regen": 3,
     "summonCap": 4,
     "breath": null,
     "mageSpellLevel": 8,
@@ -4503,15 +4505,7 @@ const ENEMIES=[
     "boss": false,
     "icon": "♞",
     "summonCap": 4,
-    "breath": {
-      "element": "炎",
-      "dice": [
-        4,
-        6,
-        0
-      ],
-      "chance": 0.25
-    },
+    "breath": null,
     "mageSpellLevel": 0,
     "priestSpellLevel": 0,
     "spell": 0.0,
@@ -4968,7 +4962,7 @@ const ENEMIES=[
     "statuses": [
       {
         "type": "stone",
-        "chance": 0.05
+        "chance": 0.1
       }
     ],
     "resistance": "なし",
@@ -5033,6 +5027,7 @@ const ENEMIES=[
     "resistance": "炎半減・氷半減",
     "boss": false,
     "icon": "♟",
+    "regen": 2,
     "summonCap": 4,
     "breath": null,
     "mageSpellLevel": 0,
@@ -5879,8 +5874,8 @@ const ENEMIES=[
       0
     ],
     "race": "獣",
-    "mageResist": 1.0,
-    "priestResist": 1.0,
+    "mageResist": 0.9,
+    "priestResist": 0.9,
     "swings": 1,
     "rear": false,
     "flee": 0,
@@ -6060,7 +6055,7 @@ const ENEMIES=[
     "priestSpellLevel": 0,
     "spell": 0.0,
     "partnerId": "namakubi",
-    "partnerRate": 0.7
+    "partnerRate": 0.4
   },
   {
     "id": "ganyu",
@@ -6095,7 +6090,7 @@ const ENEMIES=[
       0
     ],
     "race": "獣",
-    "mageResist": 0.2,
+    "mageResist": 0.4,
     "priestResist": 0.2,
     "swings": 2,
     "rear": false,
@@ -6103,7 +6098,7 @@ const ENEMIES=[
     "summon": 0,
     "steal": 0,
     "drain": 0,
-    "death": 0,
+    "death": 0.08,
     "statuses": [
       {
         "type": "paralysis",
@@ -6113,11 +6108,12 @@ const ENEMIES=[
     "resistance": "なし",
     "boss": false,
     "icon": "♞",
+    "regen": 3,
     "summonCap": 4,
     "breath": null,
-    "mageSpellLevel": 0,
+    "mageSpellLevel": 8,
     "priestSpellLevel": 0,
-    "spell": 0.0,
+    "spell": 0.4,
     "partnerId": "ganyu",
     "partnerRate": 0.5
   },
@@ -6226,6 +6222,7 @@ const ENEMIES=[
     "resistance": "なし",
     "boss": false,
     "icon": "♞",
+    "regen": 1,
     "summonCap": 4,
     "breath": null,
     "mageSpellLevel": 0,
@@ -6335,7 +6332,7 @@ const ENEMIES=[
     "summonCap": 4,
     "breath": null,
     "mageSpellLevel": 0,
-    "priestSpellLevel": 2,
+    "priestSpellLevel": 5,
     "spell": 0.7,
     "partnerId": "terror",
     "partnerRate": 0.6
@@ -6388,7 +6385,7 @@ const ENEMIES=[
     "summonCap": 4,
     "breath": null,
     "mageSpellLevel": 0,
-    "priestSpellLevel": 3,
+    "priestSpellLevel": 5,
     "spell": 0.7,
     "partnerId": "gargoyle",
     "partnerRate": 0.4

@@ -9,7 +9,8 @@ const read = expression => JSON.parse(g.run(`JSON.stringify(${expression})`));
 const regenerationLogs = () => read("logQueue.filter(entry=>entry.text.endsWith('の列はHPが回復した。')).map(entry=>entry.text)");
 
 assert.deepEqual(read('ENEMIES.filter(d=>d.regen).map(d=>[d.id,d.regen]).sort()'), [
-  ['blob', 1], ['rafflesia', 1], ['watcher', 1],
+  ['blob', 1], ['daidaraboti', 2], ['fleshgolem', 3], ['ganyu', 3], ['greaterdemon', 3],
+  ['rafflesia', 1], ['warbear', 1], ['watcher', 1],
 ]);
 
 g.run(`
@@ -68,5 +69,23 @@ g.run('Math.random=()=>0;flee()');
 assert.equal(g.run('s.enemy'), null);
 assert.equal(g.run('fleeingBlob.hp'), 6);
 assert.deepEqual(regenerationLogs(), []);
+g.drain();
+
+g.run(`
+  Math.random=()=>.99;
+  s.enemy={boss:false,initiative:'normal',units:[
+    unit('daidaraboti',0,7,5,{identified:true}),
+    unit('fleshgolem',1,3,5,{identified:true}),
+    unit('ganyu',2,9,5,{identified:true}),
+    unit('greaterdemon',3,4,5,{identified:true}),
+  ]};
+  s.commands.fill('guard');
+  attack();
+`);
+assert.deepEqual(read('s.enemy.units.map(e=>e.hp)'), [7, 8, 8, 8]);
+assert.deepEqual(regenerationLogs(), [
+  'ダイダラボチの列はHPが回復した。', '肉の巨像の列はHPが回復した。',
+  '巌熊の列はHPが回復した。', 'グレーターデーモンの列はHPが回復した。',
+]);
 
 console.log('PASS monster regeneration: completed turns, living units, HP cap, row log snapshots and escape outcomes');

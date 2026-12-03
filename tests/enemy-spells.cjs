@@ -37,17 +37,17 @@ const spells = (g, expression) => assert.deepEqual(read(g, 'ids()'), expression.
 {
   const g = battle();
   const assigned = {
-    mage:[1,0,50], stone:[1,0,50], shaman:[1,0,50], iron:[1,0,60], watcher:[2,0,30], evileye:[1,0,40],
-    sorcerer:[3,0,50], highmage:[5,0,90], necromancer:[5,0,35], darkelf:[5,0,25], vampire:[5,0,20], lesserdemon:[5,0,20],
+    mage:[1,0,50], stone:[1,0,50], shaman:[1,0,50], iron:[1,0,60], watcher:[5,0,30], evileye:[1,0,40],
+    sorcerer:[4,0,50], highmage:[5,0,90], necromancer:[5,0,35], darkelf:[5,0,50], vampire:[5,0,20], lesserdemon:[5,0,20],
     deathmage:[7,0,50], demongeneral:[7,0,30], vampirelord:[7,0,15],
     greaterdemon:[8,0,10], lich:[8,0,50], fallenangel:[8,0,15], archmage:[13,0,50], labyrinthlord:[13,0,35],
-    darkpriest:[2,2,50], witch:[0,3,50], wraith:[4,0,50],
+    ganyu:[8,0,40], darkpriest:[3,3,50], witch:[0,3,50], wraith:[4,0,50],
     stonegiant:[0,4,50], troll:[0,2,40], poltergeist:[0,1,50],
-    kitousha:[0,1,70], kitousha2:[0,2,70], kitousha3:[0,3,70]
+    kitousha:[0,1,70], kitousha2:[0,5,70], kitousha3:[0,5,70]
   };
   const masters = read(g, 'ENEMIES');
   assert.equal(masters.length,114);
-  assert.equal(masters.filter(d=>Object.hasOwn(assigned,d.id)).length,29);
+  assert.equal(masters.filter(d=>Object.hasOwn(assigned,d.id)).length,30);
   for (const d of masters) {
     const [mage,priest,percent] = assigned[d.id] || [0,0,0];
     assert.deepEqual([d.mageSpellLevel,d.priestSpellLevel,d.spell],[mage,priest,percent/100],d.id);
@@ -97,7 +97,7 @@ console.log('PASS 127 assignments, allowlist, zero levels, school/band weights a
     }
   }
   const ward=battle('kitousha3');
-  ward.run(`s.enemy.monsterAC=2; isAntimagicZone=()=>true;
+  ward.run(`levels.priest=3; s.enemy.monsterAC=2; isAntimagicZone=()=>true;
     var rest=rolls(.25,1/3); cast()`);
   assert.deepEqual(read(ward,'[rest.length,levels.priest,logQueue.map(x=>x.text)]'),
     [0,3,['反呪文の結界に打ち消された！']]);
