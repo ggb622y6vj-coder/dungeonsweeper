@@ -113,7 +113,7 @@ with sync_playwright() as p:
         assert goblin.locator('.library-monster-stats').count() == 0
         assert slime.locator('h4').evaluate('e => e.firstChild.textContent') == facts['slime']['name']
         assert slime.locator('h4 + .library-subtext').inner_text() == facts['slime']['unknown']
-        assert slime.locator('.library-monster-stats > .library-monster-stat > span:last-child').all_inner_texts() == ['1d6+3', '1d2+1', '1d4']
+        assert slime.locator('.library-monster-stat-value').all_inner_texts() == ['1d6+3 4〜9', '1d2+1 2〜3', '1d4 1〜4']
         assert succubus.locator('.library-monster-abilities .ailment-tag').count() > 0
         for known in (slime, succubus):
             assert_monster_title(known, 'h4')
@@ -163,7 +163,9 @@ with sync_playwright() as p:
         assert slime_detail['height'] == (340 if width > 480 else 560), slime_detail
         assert detail.get_attribute('aria-labelledby') == 'librarydetailtitle'
         assert_monster_title(detail, 'h2#librarydetailtitle')
-        rule = detail.locator('dl').bounding_box()
+        assert detail.locator('.library-subtext').inner_text() == 'slime・不定形・1F'
+        assert detail.locator('.library-title .library-monster-stats, .library-title .ailment-tag').count() == 0
+        rule = detail.locator('dl').first.bounding_box()
         body = detail.locator('#librarydetailbody')
         body_box = body.bounding_box()
         assert abs(rule['width'] - body_box['width']) <= 1, (rule, body_box)
@@ -171,13 +173,9 @@ with sync_playwright() as p:
         if width == 390:
             sprite = body.locator('.library-sprite').bounding_box()
             title = body.locator('.library-title').bounding_box()
-            subtext = body.locator('.library-subtext').bounding_box()
-            stats = body.locator('.library-monster-stats').bounding_box()
             assert sprite['width'] == sprite['height'] == 96, sprite
             assert title['x'] > sprite['x'] + sprite['width'], (sprite, title)
             assert abs(title['y'] - sprite['y']) <= 1, (sprite, title)
-            assert stats['y'] >= subtext['y'] + subtext['height'], (subtext, stats)
-            assert title['x'] <= stats['x'] and stats['x'] + stats['width'] <= title['x'] + title['width'], (title, stats)
         detail.locator('h2').click()
         assert detail.is_visible()
         next_monster.click()
@@ -191,11 +189,11 @@ with sync_playwright() as p:
         if width <= 480:
             page.set_viewport_size({'width': width, 'height': 320})
             assert abs(detail.bounding_box()['height'] - 320 * .94) <= 1
-            controls = (prev, next_monster, position)
-            fixed_boxes = [control.bounding_box() for control in controls]
-            assert body.evaluate('e=>{e.scrollTop=e.scrollHeight;return e.scrollTop}') > 0
-            assert detail.evaluate('e=>e.scrollTop') == 0
-            assert [control.bounding_box() for control in controls] == fixed_boxes
+        controls = (prev, next_monster, position)
+        fixed_boxes = [control.bounding_box() for control in controls]
+        assert body.evaluate('e=>{e.scrollTop=e.scrollHeight;return e.scrollTop}') > 0
+        assert detail.evaluate('e=>e.scrollTop') == 0
+        assert [control.bounding_box() for control in controls] == fixed_boxes
         prev.click()
         assert body.evaluate('e=>e.scrollTop') == 0
         if width <= 480:
@@ -228,6 +226,8 @@ with sync_playwright() as p:
         show(page, 'monsters', q='2d5+3')
         assert keys(page) == []
         show(page, 'monsters', q='1d6+3')
+        assert keys(page) == ['monster-slime']
+        show(page, 'monsters', q='集団数 2〜3 攻撃力 1〜4')
         assert keys(page) == ['monster-slime']
         show(page, 'monsters', q=facts['goblin']['name'])
         assert keys(page) == []

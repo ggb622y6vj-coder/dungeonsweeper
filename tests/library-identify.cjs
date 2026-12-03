@@ -11,7 +11,7 @@ g.run("var e=libraryCatalog().monsters.find(x=>x.key==='monster-slime')");
 assert.equal(g.run('e.name'), 'スライム');
 assert.equal(g.run("e.status"),'known','zero-kill spell identification reveals details');
 assert.equal(g.run("e.subtext"),g.run("enemyDefinition('slime').unknown"));
-assert.equal(g.run('e.facts.length'),6,'identified entry keeps details');
+assert.equal(g.run('e.detail.sections.length'),5,'identified entry keeps details');
 assert.equal(g.run('e.sprite'),'assets/monsters/slime.png');
 const saved=g.run("save();localStorage.getItem('ash-v1')");
 assert.equal(game(saved).run('s.library.monsters.slime.identified'),true);

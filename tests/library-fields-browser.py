@@ -14,7 +14,7 @@ chrome_path = os.environ.get('CHROME_PATH') or next((p for p in (
 ) if Path(p).exists()), None)
 output = Path(os.environ.get('LIBRARY_FIELDS_SCREENSHOT_DIR', '/tmp/library-fields-browser'))
 output.mkdir(parents=True, exist_ok=True)
-ORDER = ['種族', '出現階', '攻撃回数', '呪文抵抗（魔／僧）', '経験値', '撃破数']
+SECTIONS = ['識別と出現', '戦闘能力', '特殊能力', '呪文', '随伴', '戦闘報酬']
 # Spot checks straight from data/monsters.csv (HP, 物理ダメージ, 経験値, 出現階, 種族).
 CSV = {'rat': ('獣', '1F', '1d6+2', '1d5', '15'), 'evileye': ('魔獣', '8F', '6d8', '1d10', '3000'),
        'daidaraboti': ('人型', '9F・10F', '15d10', '5d9', '4500')}
@@ -62,19 +62,23 @@ with sync_playwright() as p:
             e.scroll_into_view_if_needed()
             assert e.locator('h4').inner_text().startswith(page.evaluate(f"ENEMIES.find(d=>d.id==='{key}').name"))
             assert e.locator('.library-subtext').inner_text() == page.evaluate(f"ENEMIES.find(d=>d.id==='{key}').unknown")
-            order = ORDER[:-2] + ['呪文Lv（魔／僧）', '詠唱率'] + ORDER[-2:] if key == 'evileye' else ORDER
             assert e.locator('dl').count() == 0
             e.click()
-            assert detail.locator('dt').all_inner_texts() == order
-            fields = dict(zip(order, detail.locator('dd').all_inner_texts()))
-            assert tuple(fields[label] for label in ('種族', '出現階', '経験値')) == (race, floor, xp), fields
+            assert detail.locator('.library-detail-section h3').all_inner_texts() == SECTIONS
+            assert detail.locator('.library-subtext').inner_text() == f'{key}・{race}・{floor}'
+            fields = dict(zip(detail.locator('dt').all_inner_texts(),
+                              detail.locator('dd').evaluate_all('es=>es.map(e=>e.firstChild.textContent)')))
+            assert tuple(fields[label] for label in ('HP', '物理ダメージ', '経験値')) == (hp, dmg, xp), fields
             stats = e.locator('.library-monster-heading > .library-monster-stats > .library-monster-stat')
             assert stats.locator('.library-monster-stat-label').all_inner_texts() == ['HP', '集団数', '攻撃力']
-            values = stats.locator('span:last-child').all_inner_texts()
+            values = stats.locator('.library-monster-stat-value').evaluate_all('es=>es.map(e=>e.firstChild.textContent)')
             assert values[0] == hp and values[2] == dmg, values
             assert fields['撃破数'] == {'rat': '3体', 'evileye': '1体', 'daidaraboti': '2体'}[key]
             if key == 'evileye':
-                assert fields['詠唱率'] == '40%' and fields['呪文Lv（魔／僧）'] == '1／0'
+                assert tuple(fields[k] for k in ('使用率', '魔法使いLv', '僧侶Lv', '魔法使い抵抗', '僧侶抵抗')) == ('40%', '1', '0', '20%', '20%')
+            if key == 'rat':
+                assert fields['随伴率'] == '40%'
+                assert fields['随伴モンスター'] == page.evaluate("enemyDefinition('wolf').unknown")
             assert detail.locator('dt, dd').evaluate_all('es=>es.every(e=>e.scrollWidth<=e.clientWidth+1)')
             page.keyboard.press('Escape')
             assert detail.is_hidden()
@@ -132,8 +136,12 @@ with sync_playwright() as p:
         select('daidaraboti')
         page.locator('[data-library-entry="monster-daidaraboti"]').click()
         assert detail.is_visible()
-        assert detail.locator('dt').all_inner_texts() == ORDER
-        assert detail.locator('.ailment-tag').count() == 5
+        assert detail.locator('dd small').all_inner_texts() == ['15〜150', '5〜45', '90〜160']
+        ability_section = detail.locator('.library-detail-section').filter(has=page.get_by_role('heading', name='特殊能力'))
+        assert ability_section.locator('.ailment-tag').evaluate_all(f'es=>es.map({STYLE})') == [
+            tag.evaluate(STYLE) for tag in
+            page.locator('[data-library-entry="monster-daidaraboti"] .ailment-tag').all()
+        ]
         page.screenshot(path=str(output / f'detail-{width}.png'))
         assert not errors, errors
         print(f'PASS library-fields Chromium {width}px: order, nF, CSV values, tags/colours, wrap, legacy firstFloor; no JS errors')

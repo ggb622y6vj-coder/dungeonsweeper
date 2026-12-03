@@ -23,7 +23,7 @@ const json = (g, code) => JSON.parse(g.run(`JSON.stringify(${code})`));
   assert.deepEqual(json(g,`[enemyDefinition('${id}').mageSpellLevel,enemyDefinition('${id}').priestSpellLevel]`),[mage,priest]);
  }
  assert.equal(g.run("ENEMIES.filter(d=>d.priestSpellLevel>=magic('montino').level).length"),5);
- assert.equal(g.run("libraryMonsterFacts(enemyDefinition('darkpriest'),{count:1}).find(([k])=>k==='詠唱率')[1]"),'50%');
+ assert.equal(g.run("libraryMonsterDetail(enemyDefinition('darkpriest'),{count:1},[],{}).sections.find(section=>section.heading==='呪文').fields.find(([label])=>label==='使用率')[1]"),'50%');
  g.run("afflict(0,'silence')");
  assert.equal(g.run('s.ailments[0].silence'),3);
  assert.equal(g.run("spellReason(0,magic('dios'))"),'沈黙している');

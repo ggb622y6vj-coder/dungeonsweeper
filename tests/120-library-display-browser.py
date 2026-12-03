@@ -16,33 +16,21 @@ output = Path(os.environ.get('LIBRARY_DISPLAY_SCREENSHOT_DIR', '/tmp/120-library
 output.mkdir(parents=True, exist_ok=True)
 
 MONSTER_DETAILS = r'''entry => {
-    const list = entry.querySelector('dl');
-    const cells = [...list.children];
-    const fields = Object.fromEntries(cells.filter(cell => cell.tagName === 'DT')
-        .map(label => [label.textContent, label.nextElementSibling.textContent]));
-    const boxes = cells.map(cell => cell.getBoundingClientRect());
-    const overlap = boxes.some((a, i) => boxes.slice(i + 1).some(b =>
-        a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom));
-    const stats = entry.querySelector('.library-monster-heading > .library-monster-stats');
-    const statCells = [...(stats?.children || [])];
-    const statBoxes = statCells.map(cell => cell.getBoundingClientRect());
+    const sections = [...entry.querySelectorAll('.library-detail-section')];
+    const lists = sections.flatMap(section => [...section.querySelectorAll('dl')]);
+    const cells = lists.flatMap(list => [...list.children]);
+    const fields = Object.fromEntries(cells.map(cell => {
+        const [label, value] = cell.children;
+        return [label.textContent, [value.firstChild.textContent, value.querySelector('small')?.textContent || null]];
+    }));
     return {
         id: entry.querySelector('img').getAttribute('src').split('/').at(-1).replace(/\.png$/, ''),
-        stats: statCells.map(cell => [...cell.children].map(part => part.textContent)),
-        statLayout: statCells.length === 3 && stats.offsetWidth < stats.parentElement.clientWidth &&
-            stats.getBoundingClientRect().right <= stats.parentElement.getBoundingClientRect().right + 1 &&
-            statCells.every((cell, i) =>
-            getComputedStyle(cell).borderTopStyle === 'solid' &&
-            statBoxes[i].top === statBoxes[0].top &&
-            (i === 0 || statBoxes[i - 1].right < statBoxes[i].left) &&
-            cell.scrollWidth <= cell.clientWidth + 1 &&
-            [...cell.children].every(part => part.scrollWidth <= part.clientWidth + 1 &&
-                part.getBoundingClientRect().height <= parseFloat(getComputedStyle(part).fontSize) * 1.5)),
-        resist: fields['呪文抵抗（魔／僧）'],
-        extraFields: ['HP', '集団数', '攻撃力', '物理ダメージ', '特殊能力'].filter(label => label in fields),
-        tracks: getComputedStyle(list).gridTemplateColumns.split(' ').length,
-        overlap,
-        overflow: cells.some(cell => cell.scrollWidth > cell.clientWidth + 1),
+        subtext: entry.querySelector('.library-subtext').textContent,
+        sections: sections.map(section => section.querySelector('h3').textContent),
+        redundantHeader: !!entry.querySelector('.library-title :is(.library-monster-stats, .ailment-tag)'),
+        threeColumns: lists.every(list => getComputedStyle(list).gridTemplateColumns.split(' ').length === 3),
+        overflow: cells.some(cell => [cell, ...cell.children].some(e => e.scrollWidth > e.clientWidth + 1)),
+        fields,
     };
 }'''
 
@@ -63,10 +51,17 @@ with sync_playwright() as p:
             return ENEMIES.map(d => {
                 const [min, max] = d.groupSize;
                 const group = min === max ? String(min) : `1d${max - min + 1}${min >= 2 ? `+${min - 1}` : ''}`;
-                const dice = ([n, sides, add]) => `${n}d${sides}${add > 0 ? '+' : ''}${add || ''}`;
-                const stats = [['HP', dice(d.hp)], ['集団数', group], ['攻撃力', dice(d.attack)]];
-                const resist = `${Math.round(d.mageResist * 100)}/${Math.round(d.priestResist * 100)}`;
-                return {id: d.id, floor: d.floors[0], stats, resist};
+                const range = (min, max) => min === max ? null : `${min}〜${max}`;
+                const dice = ([n, sides, add = 0]) => [
+                    `${n}d${sides}${add > 0 ? '+' : ''}${add || ''}`, range(n + add, n * sides + add)
+                ];
+                const stats = [['HP', ...dice(d.hp)], ['集団数', group, range(min, max)], ['攻撃力', ...dice(d.attack)]];
+                const floors = d.floors.map(f => `${f}F`).join('・');
+                const partner = ENEMIES.find(p => p.id === d.partnerId);
+                return {id: d.id, floor: d.floors[0], stats, subtext: `${d.id}・${d.race}・${floors}`,
+                    group: [group, range(min, max)],
+                    hasTags: libraryMonsterAbilities(d).length > 0, partner: partner?.name || null,
+                    partnerRate: `${Math.round(d.partnerRate * 100)}%`};
             });
         }''')
         open_library(page)
@@ -79,9 +74,29 @@ with sync_playwright() as p:
         cards = page.locator('#librarybody .library-entry')
         assert cards.evaluate_all("es => es.map(e => e.dataset.libraryEntry)") == ['monster-' + d['id'] for d in expected]
         assert cards.locator('dl').count() == 0
-        stats = cards.locator('.library-monster-heading > .library-monster-stats').evaluate_all('''es => es.map(row =>
-            [...row.children].map(cell => [...cell.children].map(part => part.textContent)))''')
+        rows = cards.locator('.library-monster-heading > .library-monster-stats')
+        stats = rows.evaluate_all('''es => es.map(row => [...row.children].map(cell => {
+            const [label, value] = cell.children;
+            return [label.textContent, value.firstChild.textContent, value.querySelector('small')?.textContent ?? null];
+        }))''')
         assert stats == [d['stats'] for d in expected]
+        assert rows.evaluate_all('''rows => rows.every(row => {
+            const heading = row.parentElement.getBoundingClientRect();
+            const name = row.previousElementSibling.getBoundingClientRect();
+            const stats = row.getBoundingClientRect();
+            if (Math.abs(name.top - stats.top) > 1 || stats.left <= name.right ||
+                Math.abs(stats.right - heading.right) > 1 || row.scrollWidth > row.clientWidth + 1) return false;
+            return [...row.children].every(cell => {
+                if (Math.abs(cell.getBoundingClientRect().top - stats.top) > 1 ||
+                    cell.scrollWidth > cell.clientWidth + 1) return false;
+                const small = cell.querySelector('small');
+                if (!small) return true;
+                const dice = document.createRange();
+                dice.selectNode(small.parentElement.firstChild);
+                const a = dice.getBoundingClientRect(), b = small.getBoundingClientRect();
+                return a.right <= b.left && a.top < b.bottom && b.top < a.bottom;
+            });
+        })'''), width
         page.screenshot(path=str(output / f'library-{width}.png'))
 
         cards.first.click()
@@ -89,13 +104,20 @@ with sync_playwright() as p:
         next_monster = page.locator('#librarydetailnext')
         for i, monster in enumerate(expected):
             entry = detail.evaluate(MONSTER_DETAILS)
-            for field in ('id', 'stats', 'resist'):
+            for field in ('id', 'subtext'):
                 assert entry[field] == monster[field], (width, entry, monster)
-            assert entry['statLayout'], (width, entry)
-            assert not entry['extraFields'], entry
-            assert entry['tracks'] == (4 if width == 1280 else 2) and not entry['overlap'] and not entry['overflow'], (width, entry)
+            tags_section = ['特殊能力'] if monster['hasTags'] else []
+            assert entry['sections'] == ['識別と出現', '戦闘能力'] + tags_section + ['呪文', '随伴', '戦闘報酬']
+            assert not entry['redundantHeader'] and entry['threeColumns'] and not entry['overflow'], (width, entry)
+            fields = entry['fields']
+            assert fields['群れ'] == monster['group']
+            assert fields['随伴率'] == [monster['partnerRate'], None]
+            assert fields.get('随伴モンスター', [None])[0] == monster['partner']
             if entry['id'] == 'slime':
-                assert (entry['stats'], entry['resist']) == ([['HP', '1d6+3'], ['集団数', '1d2+1'], ['攻撃力', '1d4']], '0/0')
+                assert fields['HP'] == ['1d6+3', '4〜9']
+                assert fields['物理ダメージ'] == ['1d4', '1〜4']
+                assert fields['金貨'] == ['1d4', '1〜4']
+                assert [fields[k][0] for k in ('使用率', '魔法使いLv', '僧侶Lv', '魔法使い抵抗', '僧侶抵抗')] == ['0%', '0', '0', '0%', '0%']
             if i < len(expected) - 1:
                 next_monster.click()
         assert next_monster.is_disabled()
@@ -106,6 +128,6 @@ with sync_playwright() as p:
         item_details = page.locator('#librarybody [data-library-entry="item-sword"] dl')
         assert item_details.evaluate("e => getComputedStyle(e).gridTemplateColumns.split(' ').length") == 2
         assert not errors, errors
-        print(f'PASS library display Chromium {width}px: monster fields, grid tracks, header and no cell overlap')
+        print(f'PASS library display Chromium {width}px: monster fields, three columns, header and no overflow')
         context.close()
     browser.close()

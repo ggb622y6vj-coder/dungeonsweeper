@@ -62,17 +62,51 @@ function libraryMonsterAbilities(d){
  return abilities;
 }
 function libraryMonsterStats(d){
- return [['HP',libraryDice(d.hp)],['集団数',libraryGroupDice(d.groupSize)],['攻撃力',libraryDice(d.attack)]];
+ const options={showFixedRange:false};
+ return [libraryDiceField('HP',d.hp,options),libraryGroupField('集団数',d.groupSize),libraryDiceField('攻撃力',d.attack,options)];
 }
-function libraryMonsterFacts(d,record){
- return [
-  ['種族',d.race],['出現階',d.floors.map(f=>`${f}F`).join('・')],['攻撃回数',`${d.swings}回`],
-  ['呪文抵抗（魔／僧）',`${Math.round(d.mageResist*100)}/${Math.round(d.priestResist*100)}`],
-  ...(d.mageSpellLevel||d.priestSpellLevel?[
-   ['呪文Lv（魔／僧）',`${d.mageSpellLevel}／${d.priestSpellLevel}`],['詠唱率',`${Math.round(d.spell*100)}%`]
-  ]:[]),
-  ['経験値',String(Number.isInteger(d.xp)?d.xp:Math.round(d.xp))],['撃破数',`${record.count||0}体`]
- ];
+function libraryRange(min,max){
+ return min===max?String(min):`${min}〜${max}`;
+}
+function libraryDiceField(label,dice,{showFixedRange=true}={}){
+ const [count,sides,add=0]=dice;
+ const min=count+add,max=count*sides+add;
+ const field=[label,libraryDice(dice)];
+ if(showFixedRange||min!==max)field.push(libraryRange(min,max));
+ return field;
+}
+function libraryGroupField(label,size){
+ const [min,max]=size;
+ const field=[label,libraryGroupDice(size)];
+ if(min!==max)field.push(libraryRange(min,max));
+ return field;
+}
+function libraryMonsterDetail(d,record,tags,records){
+ const floors=d.floors.map(f=>`${f}F`).join('・');
+ const partner=ENEMIES.find(enemy=>enemy.id===d.partnerId);
+ const partnerName=partner&&(records[partner.id]?.identified?partner.name:partner.unknown||'？？？');
+ const percent=rate=>`${Math.round(rate*100)}%`;
+ return {
+  subtext:`${d.id}・${d.race}・${floors}`,
+  sections:[
+   {heading:'識別と出現',fields:[
+    ['不確定名',d.unknown||''],libraryGroupField('群れ',d.groupSize),['Lv',String(d.level)],['撃破数',`${record.count||0}体`]
+   ]},
+   {heading:'戦闘能力',fields:[
+    libraryDiceField('HP',d.hp),libraryDiceField('物理ダメージ',d.attack),
+    ['AC',String(d.ac)],['攻撃回数',`${d.swings}回`],['命中補正',String(d.hit)]
+   ]},
+   ...(tags.length?[{heading:'特殊能力',tags}]:[]),
+   {heading:'呪文',fields:[
+    ['使用率',percent(d.spell)],['魔法使いLv',String(d.mageSpellLevel)],['僧侶Lv',String(d.priestSpellLevel)],
+    ['魔法使い抵抗',percent(d.mageResist)],['僧侶抵抗',percent(d.priestResist)]
+   ]},
+   {heading:'随伴',fields:[
+    ['随伴率',percent(d.partnerRate)],...(partnerName?[['随伴モンスター',partnerName]]:[])
+   ]},
+   {heading:'戦闘報酬',fields:[['経験値',String(Math.round(d.xp))],libraryDiceField('金貨',d.gold)]}
+  ]
+ };
 }
 function libraryItemDetails(w){
  const medicine=w.kind==='medicine',shop=!medicine&&w.shop!==false;
@@ -94,8 +128,11 @@ function libraryItemKind(w){return w.kind==='medicine'?'medicine':w.part||'weapo
 // Hiragana/katakana, full/half width and case are treated alike when searching.
 function libraryNormalize(text){return String(text).normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60)).replace(/\s+/g,' ').trim()}
 function librarySearchText(entry){
- const stats=entry.stats||[];
- return libraryNormalize([entry.name,entry.mark,...entry.tags.map(t=>t.label),...stats.flat(),entry.subtext,...entry.facts.flat()].filter(Boolean).join(' '));
+ const card=[...entry.tags.map(t=>t.label),entry.subtext,...(entry.stats||[]).flat(),...entry.facts.flat()];
+ const detail=entry.detail
+  ? [entry.detail.subtext,...entry.detail.sections.flatMap(({heading,fields,tags})=>[heading,...(fields?fields.flat():tags.map(t=>t.label))])]
+  : [];
+ return libraryNormalize([entry.name,entry.mark,...card,...detail].filter(Boolean).join(' '));
 }
 // The catalog supplies the visible fields for rendering and search.
 function libraryCatalog(){
@@ -105,14 +142,16 @@ function libraryCatalog(){
  const monsters=ENEMIES.map((d,order)=>({d,order})).sort((a,b)=>a.d.floors[0]-b.d.floors[0]||a.order-b.order).map(({d},order)=>{
   const record=lib.monsters[d.id],known=!!record?.identified,seen=known||!!record?.seen||record?.count>0;
   const status=known?'known':seen?'seen':'unknown';
+  const tags=known?libraryMonsterAbilities(d):[];
+  const detail=known?libraryMonsterDetail(d,record,tags,lib.monsters):undefined;
   return {key:'monster-'+d.id,category:'monsters',status,order,group:d.floors[0],groupLabel:`${d.floors[0]}F`,
    name:known?d.name:seen?(d.unknown||'？？？'):'？？？',
    mark:known&&d.id==='labyrinthlord'?'★ 迷宮の主':'',
-   subtext:known?d.unknown||'':'',tags:known?libraryMonsterAbilities(d):[],
+   subtext:known?d.unknown||'':'',tags,detail,
    stats:known?libraryMonsterStats(d):[],
    sprite:seen?monsterSpritePath(d.id,known):'',
    race:seen?d.race:'',floors:known?d.floors.slice():[d.floors[0]],
-   facts:known?libraryMonsterFacts(d,record):seen?[['種族',d.race],['撃破数',`${record.count||0}体`]]:[]};
+   facts:seen&&!known?[['種族',d.race],['撃破数',`${record.count||0}体`]]:[]};
  });
  const kindIndex=w=>LIBRARY_ITEM_KINDS.findIndex(([k])=>k===libraryItemKind(w));
  const items=[...WEAPONS,...MEDICINES].map((w,order)=>({w,order})).sort((a,b)=>kindIndex(a.w)-kindIndex(b.w)||a.order-b.order).map(({w},order)=>{
@@ -203,12 +242,27 @@ function libraryUI() {
 
   const hasMonsterDetail = entry => entry.category === 'monsters' && entry.status === 'known';
 
-  function card(entry, detail = false) {
-    const opensDetail = !detail && hasMonsterDetail(entry);
+  function appendTags(container, tags) {
+    for (const tag of tags) {
+      const label = libraryElement('span', tag.label);
+      label.className = `ailment-tag ailment-${tag.kind}`;
+      container.append(label);
+    }
+  }
+
+  function monsterAbilities(tags) {
+    const container = document.createElement('div');
+    container.className = 'library-monster-abilities';
+    appendTags(container, tags);
+    return container;
+  }
+
+  function card(entry) {
+    const opensDetail = hasMonsterDetail(entry);
     const el = document.createElement('article');
     el.className = 'library-entry';
     el.setAttribute('data-status', entry.status);
-    if (entry.key && !detail) el.setAttribute('data-library-entry', entry.key);
+    if (entry.key) el.setAttribute('data-library-entry', entry.key);
     if (opensDetail) {
       el.tabIndex = 0;
       el.setAttribute('role', 'button');
@@ -218,8 +272,7 @@ function libraryUI() {
     if (entry.category === 'monsters') el.append(sprite(entry));
     const title = document.createElement('div');
     title.className = 'library-title';
-    const heading = libraryElement(detail ? 'h2' : 'h4', entry.name + (detail && entry.mark ? ' ' + entry.mark : ''));
-    if (detail) heading.id = 'librarydetailtitle';
+    const heading = libraryElement('h4', entry.name);
     let nameBlock = title;
     if (entry.stats?.length) {
       const row = document.createElement('div');
@@ -228,12 +281,15 @@ function libraryUI() {
       nameBlock.className = 'library-monster-name';
       const stats = document.createElement('span');
       stats.className = 'library-monster-stats';
-      for (const [label, value] of entry.stats) {
+      for (const [label, value, range] of entry.stats) {
         const cell = document.createElement('span');
         cell.className = 'library-monster-stat';
         const caption = libraryElement('span', label);
         caption.className = 'library-monster-stat-label';
-        cell.append(caption, libraryElement('span', value));
+        const description = libraryElement('span', value);
+        description.className = 'library-monster-stat-value';
+        if (range) description.append(' ', libraryElement('small', range));
+        cell.append(caption, description);
         stats.append(cell);
       }
       row.append(nameBlock, stats);
@@ -246,20 +302,11 @@ function libraryUI() {
       nameBlock.append(sub);
     }
     if (entry.tags.length) {
-      let tags = heading;
-      if (entry.category === 'monsters') {
-        tags = document.createElement('div');
-        tags.className = 'library-monster-abilities';
-        title.append(tags);
-      }
-      for (const tag of entry.tags) {
-        const label = libraryElement('span', tag.label);
-        label.className = `ailment-tag ailment-${tag.kind}`;
-        tags.append(label);
-      }
+      if (entry.category === 'monsters') title.append(monsterAbilities(entry.tags));
+      else appendTags(heading, entry.tags);
     }
     el.append(title);
-    if (!opensDetail && entry.facts.length) {
+    if (entry.facts.length) {
       const list = document.createElement('dl');
       for (const [label, value] of entry.facts) list.append(libraryElement('dt', label), libraryElement('dd', value));
       el.append(list);
@@ -267,9 +314,44 @@ function libraryUI() {
     return el;
   }
 
+  function monsterDetail(entry) {
+    const el = document.createElement('article');
+    el.className = 'library-entry';
+    el.setAttribute('data-status', entry.status);
+    const title = document.createElement('div');
+    title.className = 'library-title';
+    const heading = libraryElement('h2', entry.mark ? `${entry.name} ${entry.mark}` : entry.name);
+    heading.id = 'librarydetailtitle';
+    const subtext = libraryElement('small', entry.detail.subtext);
+    subtext.className = 'library-subtext';
+    title.append(heading, subtext);
+    el.append(sprite(entry), title);
+
+    for (const section of entry.detail.sections) {
+      const block = document.createElement('section');
+      block.className = 'library-detail-section';
+      block.append(libraryElement('h3', section.heading));
+      if (section.fields) {
+        const list = document.createElement('dl');
+        for (const [label, value, range] of section.fields) {
+          const cell = document.createElement('div');
+          const description = libraryElement('dd', value);
+          if (range) description.append(' ', libraryElement('small', range));
+          cell.append(libraryElement('dt', label), description);
+          list.append(cell);
+        }
+        block.append(list);
+      } else {
+        block.append(monsterAbilities(section.tags));
+      }
+      el.append(block);
+    }
+    return el;
+  }
+
   function renderDetail(index) {
     detailIndex = index;
-    detailBody.replaceChildren(card(detailEntries[index], true));
+    detailBody.replaceChildren(monsterDetail(detailEntries[index]));
     $('#librarydetailposition').textContent = `${index + 1} / ${detailEntries.length}`;
     const focused = document.activeElement;
     detailPrev.disabled = index === 0;

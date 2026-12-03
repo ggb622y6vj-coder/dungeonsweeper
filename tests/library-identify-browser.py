@@ -79,9 +79,10 @@ with sync_playwright() as p:
         slime.click()
         detail = page.locator('#librarydetaildialog')
         assert detail.is_visible()
-        assert detail.locator('.library-subtext').inner_text() == sub.inner_text()
-        assert detail.locator('dt').last.inner_text() == '撃破数'
-        assert detail.locator('dd').last.inner_text() == '0体'
+        assert detail.locator('.library-subtext').inner_text() == 'slime・不定形・1F'
+        first_section = detail.locator('.library-detail-section').first
+        assert first_section.locator('dt').last.inner_text() == '撃破数'
+        assert first_section.locator('dd').last.inner_text() == '0体'
         page.screenshot(path=str(output / f'detail-{width}.png'))
         assert not errors, errors
         print(f'PASS library-identify Chromium {width}px: spell reveal after flee, unknown-only entries, subtext, reload; no JS errors')

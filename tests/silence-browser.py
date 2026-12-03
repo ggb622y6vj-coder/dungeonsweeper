@@ -82,7 +82,7 @@ with sync_playwright() as p:
         seed(page)
 
         open_library(page)
-        for name, levels, chance in (('闇の司祭', '3／3', 50), ('魔女', '0／3', 50)):
+        for name, mage, priest, chance in (('闇の司祭', '3', '3', 50), ('魔女', '0', '3', 50)):
             key, floor = page.evaluate('''name=>{
                 const enemy=ENEMIES.find(d=>d.name===name);
                 return [enemy.id, enemy.floors[0]];
@@ -94,7 +94,7 @@ with sync_playwright() as p:
             entry.click()
             detail = page.locator('#librarydetaildialog')
             fields = dict(zip(detail.locator('dt').all_inner_texts(), detail.locator('dd').all_inner_texts()))
-            assert fields['呪文Lv（魔／僧）'] == levels and fields['詠唱率'] == f'{chance}%', fields
+            assert (fields['魔法使いLv'], fields['僧侶Lv'], fields['使用率']) == (mage, priest, f'{chance}%'), fields
             no_overflow(page)
             page.screenshot(path=str(output / f'montino-library-{floor}F-{width}.png'))
             page.keyboard.press('Escape')
