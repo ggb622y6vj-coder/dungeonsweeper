@@ -112,7 +112,7 @@ with sync_playwright() as p:
   open_library(page)
   assert page.locator('#librarybody h4').first.evaluate('e => e.firstChild.textContent')=='スライム'
   stats=page.locator('#librarybody .library-entry').first.locator('.library-monster-heading > .library-monster-stats')
-  assert stats.locator('.library-monster-stat > span:last-child').all_inner_texts()==['1d6+3','1d2+1','1d4']
+  assert stats.locator('.library-monster-stat-value').all_inner_texts()==['1d6+3 4〜9','1d2+1 2〜3','1d4 1〜4']
   assert '初撃破階' not in page.locator('#librarybody .library-entry').first.inner_text()
   assert page.locator('#librarybody dl').count()==0
   page.screenshot(path=f'/tmp/library-monsters-{width}.png')
