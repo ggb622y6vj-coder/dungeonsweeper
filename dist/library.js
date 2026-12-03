@@ -219,7 +219,12 @@ function libraryUI() {
     title.className = 'library-title';
     const heading = libraryElement(detail ? 'h2' : 'h4', entry.name + (detail && entry.mark ? ' ' + entry.mark : ''));
     if (detail) heading.id = 'librarydetailtitle';
+    let nameBlock = title;
     if (entry.stats?.length) {
+      const row = document.createElement('div');
+      row.className = 'library-monster-heading';
+      nameBlock = document.createElement('div');
+      nameBlock.className = 'library-monster-name';
       const stats = document.createElement('span');
       stats.className = 'library-monster-stats';
       for (const [label, value] of entry.stats) {
@@ -230,13 +235,14 @@ function libraryUI() {
         cell.append(caption, libraryElement('span', value));
         stats.append(cell);
       }
-      heading.append(stats);
+      row.append(nameBlock, stats);
+      title.append(row);
     }
-    title.append(heading);
+    nameBlock.append(heading);
     if (entry.subtext) {
       const sub = libraryElement('small', entry.subtext);
       sub.className = 'library-subtext';
-      title.append(sub);
+      nameBlock.append(sub);
     }
     if (entry.tags.length) {
       let tags = heading;
@@ -269,7 +275,7 @@ function libraryUI() {
     detailNext.disabled = index === detailEntries.length - 1;
     if (focused === detailPrev && detailPrev.disabled) detailNext.focus();
     if (focused === detailNext && detailNext.disabled) detailPrev.focus();
-    detailDialog.scrollTop = 0;
+    detailBody.scrollTop = 0;
   }
 
   function openDetail(entry, opener) {

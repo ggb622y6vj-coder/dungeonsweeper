@@ -61,7 +61,7 @@ with sync_playwright() as p:
         assert slime.locator('.library-sprite img').get_attribute('src') == 'assets/monsters/slime.png'
         assert '不確定名' not in slime.inner_text() and '確定名' not in slime.inner_text()
         assert sub.bounding_box()['y'] >= slime.locator('h4').bounding_box()['y'] + slime.locator('h4').bounding_box()['height'] - 1
-        assert slime.locator('h4 > .library-monster-stats > .library-monster-stat').count() == 3
+        assert slime.locator('.library-monster-heading > .library-monster-stats > .library-monster-stat').count() == 3
         assert float(sub.evaluate('e=>parseFloat(getComputedStyle(e).fontSize)')) < float(slime.locator('h4').evaluate('e=>parseFloat(getComputedStyle(e).fontSize)'))
         assert slime.locator('dl').count() == 0
         page.screenshot(path=str(output / f'identified-{width}.png'))

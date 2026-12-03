@@ -23,7 +23,7 @@ MONSTER_DETAILS = r'''entry => {
     const boxes = cells.map(cell => cell.getBoundingClientRect());
     const overlap = boxes.some((a, i) => boxes.slice(i + 1).some(b =>
         a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom));
-    const stats = entry.querySelector('h2 > .library-monster-stats');
+    const stats = entry.querySelector('.library-monster-heading > .library-monster-stats');
     const statCells = [...(stats?.children || [])];
     const statBoxes = statCells.map(cell => cell.getBoundingClientRect());
     return {
@@ -79,7 +79,7 @@ with sync_playwright() as p:
         cards = page.locator('#librarybody .library-entry')
         assert cards.evaluate_all("es => es.map(e => e.dataset.libraryEntry)") == ['monster-' + d['id'] for d in expected]
         assert cards.locator('dl').count() == 0
-        stats = cards.locator('h4 > .library-monster-stats').evaluate_all('''es => es.map(row =>
+        stats = cards.locator('.library-monster-heading > .library-monster-stats').evaluate_all('''es => es.map(row =>
             [...row.children].map(cell => [...cell.children].map(part => part.textContent)))''')
         assert stats == [d['stats'] for d in expected]
         page.screenshot(path=str(output / f'library-{width}.png'))

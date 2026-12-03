@@ -186,7 +186,7 @@ console.log('PASS library: complete catalog, floor order, labyrinth lord mark, o
  console.log('PASS library: race sprites before identification; search and filters only see what each entry shows');
 }
 
-// Identified cards put stats in the heading and abilities after the unknown name.
+// Identified cards group the names alongside stats, with abilities on the next row.
 {
  const g=game();
  g.run(`s.library.monsters = {
@@ -201,12 +201,17 @@ console.log('PASS library: complete catalog, floor order, labyrinth lord mark, o
   return $('#librarybody').children.find(card=>card.attributes['data-library-entry']==='monster-'+id);
  }`);
  const title=id=>catalog(g,`monsterCard('${id}').children.find(e=>e.className==='library-title').children`);
- const [heading,subtext]=title('slime');
- assert.equal(title('slime').length,2);
+ const [row]=title('slime');
+ assert.equal(title('slime').length,1);
+ assert.equal(row.className,'library-monster-heading');
+ const [nameBlock,summary]=row.children;
+ assert.equal(row.children.length,2);
+ assert.equal(nameBlock.className,'library-monster-name');
+ const [heading,subtext]=nameBlock.children;
+ assert.equal(nameBlock.children.length,2);
  assert.equal(heading.tagName,'H4');
  assert.equal(heading.textContent,'スライム');
- assert.equal(heading.children.length,1);
- const [summary]=heading.children;
+ assert.equal(heading.children.length,0);
  assert.equal(subtext.className,'library-subtext');
  assert.equal(subtext.textContent,g.run("enemyDefinition('slime').unknown"));
  assert.equal(summary.className,'library-monster-stats');
@@ -216,11 +221,13 @@ console.log('PASS library: complete catalog, floor order, labyrinth lord mark, o
  ]);
  assert.deepEqual(title('wolf').map(e=>[e.tagName,e.textContent]),[['H4',g.run("enemyDefinition('wolf').unknown")]]);
  assert.deepEqual(title('goblin').map(e=>e.tagName),['H4']);
- assert.equal(title(g.run('guardian.id'))[0].textContent,g.run('guardian.name'));
- assert.equal(title('labyrinthlord')[0].textContent,g.run("enemyDefinition('labyrinthlord').name"));
+ const monsterHeading=children=>children[0].children[0].children[0];
+ assert.equal(monsterHeading(title(g.run('guardian.id'))).textContent,g.run('guardian.name'));
+ assert.equal(monsterHeading(title('labyrinthlord')).textContent,g.run("enemyDefinition('labyrinthlord').name"));
  const tags=id=>{
-  const [heading,subtext,abilities]=title(id);
-  assert.deepEqual(heading.children.map(e=>e.className),['library-monster-stats']);
+  const [row,abilities]=title(id);
+  assert.deepEqual(row.children.map(e=>e.className),['library-monster-name','library-monster-stats']);
+  const [,subtext]=row.children[0].children;
   assert.equal(subtext.className,'library-subtext');
   assert.equal(abilities.className,'library-monster-abilities');
   return abilities.children.map(e=>[e.textContent,e.className]);
@@ -237,8 +244,9 @@ console.log('PASS library: complete catalog, floor order, labyrinth lord mark, o
  assert.deepEqual(catalog(g,"monsterCard('wolf').children.find(e=>e.tagName==='DL').children.map(e=>e.textContent)"),['種族',g.run("enemyDefinition('wolf').race"),'撃破数','0体']);
  assert.ok(g.run("['wolf','goblin'].every(id=>!monsterCard(id).onclick&&monsterCard(id).tabIndex===undefined)"));
  g.run("monsterCard('labyrinthlord').focus=()=>{};monsterCard('labyrinthlord').onclick()");
- assert.equal(g.run("$('#librarydetailbody').children[0].children[1].children[0].textContent"),g.run("enemyDefinition('labyrinthlord').name")+' ★ 迷宮の主');
- console.log('PASS library: identified-only stat cells in the heading, abilities below the unknown name, guardian mark removed');
+ const detailHeading=monsterHeading(catalog(g,"$('#librarydetailbody').children[0].children[1].children"));
+ assert.equal(detailHeading.textContent,g.run("enemyDefinition('labyrinthlord').name")+' ★ 迷宮の主');
+ console.log('PASS library: identified-only stat cells beside the names, abilities below, guardian mark removed');
 }
 
 // Detail navigation uses the filtered order and opens only identified entries.
@@ -256,7 +264,10 @@ console.log('PASS library: complete catalog, floor order, labyrinth lord mark, o
  `);
  assert.equal(g.run('detail.open && document.activeElement===opener && prev.disabled && !next.disabled'),true);
  assert.equal(g.run("detailCard().children[0].children[0].src"),'assets/monsters/slime.png');
- assert.deepEqual(catalog(g,"detailCard().children[1].children"),catalog(g,"opener.children[1].children").map((child,i)=>i===0?{...child,tagName:'H2',id:'librarydetailtitle'}:child));
+ const detailTitle=catalog(g,"opener.children[1].children");
+ const heading=detailTitle[0].children[0].children[0];
+ Object.assign(heading,{tagName:'H2',id:'librarydetailtitle'});
+ assert.deepEqual(catalog(g,"detailCard().children[1].children"),detailTitle);
  assert.deepEqual(catalog(g,"detailCard().children.find(e=>e.tagName==='DL').children.map(e=>e.textContent)"),['種族','不定形','出現階','1F','攻撃回数','1回','呪文抵抗（魔／僧）','0/0','経験値','6','撃破数','0体']);
  g.run('prev.onclick();next.onclick();next.onclick()');
  assert.equal(g.run("detailCard().children[0].children[0].src"),'assets/monsters/rat.png');

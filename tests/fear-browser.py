@@ -58,7 +58,7 @@ with sync_playwright() as p:
             show(page, 'monsters', floor=floor)
             entry = page.locator(f'[data-library-entry="monster-{key}"]')
             entry.scroll_into_view_if_needed()
-            abilities = entry.locator('h4 + .library-subtext + .library-monster-abilities')
+            abilities = entry.locator('.library-monster-heading + .library-monster-abilities')
             assert entry.is_visible() and abilities.locator('.ailment-fear').inner_text() == '恐怖'
             assert entry.locator('.library-chance').count() == 0 and '%' not in abilities.inner_text()
             no_overflow(page)

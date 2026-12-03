@@ -68,7 +68,7 @@ with sync_playwright() as p:
             assert detail.locator('dt').all_inner_texts() == order
             fields = dict(zip(order, detail.locator('dd').all_inner_texts()))
             assert tuple(fields[label] for label in ('種族', '出現階', '経験値')) == (race, floor, xp), fields
-            stats = e.locator('h4 > .library-monster-stats > .library-monster-stat')
+            stats = e.locator('.library-monster-heading > .library-monster-stats > .library-monster-stat')
             assert stats.locator('.library-monster-stat-label').all_inner_texts() == ['HP', '集団数', '攻撃力']
             values = stats.locator('span:last-child').all_inner_texts()
             assert values[0] == hp and values[2] == dmg, values
@@ -85,7 +85,7 @@ with sync_playwright() as p:
             show(page, 'monsters', floor=primary_floor(page, key))
         def tags(key):
             select(key)
-            return page.locator(f'[data-library-entry="monster-{key}"] h4 + .library-subtext + .library-monster-abilities > .ailment-tag')
+            return page.locator(f'[data-library-entry="monster-{key}"] .library-monster-heading + .library-monster-abilities > .ailment-tag')
         assert [t.inner_text() for t in tags('evileye').all()] == ['麻痺', '石化', '後衛攻撃']
         assert [t.inner_text() for t in tags('evileye').all()].count('麻痺') == 1
         expected_count = page.evaluate('''ENEMIES.filter(d=>d.floors.includes(8)

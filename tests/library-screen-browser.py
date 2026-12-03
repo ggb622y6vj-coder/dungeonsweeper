@@ -19,6 +19,25 @@ def keys(page):
     return page.locator('#librarybody .library-entry').evaluate_all('es=>es.map(e=>e.dataset.libraryEntry||null)')
 
 
+def assert_monster_title(entry, heading):
+    layout = entry.locator(heading).evaluate('''heading => {
+        const unknown = heading.parentElement.querySelector('.library-subtext');
+        const nameText = document.createRange();
+        nameText.selectNode(heading.firstChild);
+        const name = nameText.getBoundingClientRect();
+        const sub = unknown.getBoundingClientRect();
+        const tags = heading.closest('.library-title').querySelectorAll('.library-monster-abilities .ailment-tag');
+        return {
+            gap: sub.top - name.bottom,
+            indent: sub.left - name.left,
+            tagsBelow: [...tags].every(tag => tag.getBoundingClientRect().top >= sub.bottom),
+        };
+    }''')
+    assert 0 <= layout['gap'] <= 6, layout
+    assert abs(layout['indent']) <= 1, layout
+    assert layout['tagsBelow'], layout
+
+
 with sync_playwright() as p:
     options = {'headless': True, 'args': ['--no-sandbox']}
     if CHROME:
@@ -55,6 +74,7 @@ with sync_playwright() as p:
 
         # Sprites: own sprite once identified, race sprite when only seen, nothing when never met.
         slime = page.locator('[data-library-entry="monster-slime"]')
+        succubus = page.locator('[data-library-entry="monster-succubus"]')
         wolf = page.locator('[data-library-entry="monster-wolf"]')
         goblin = page.locator('[data-library-entry="monster-goblin"]')
         assert slime.locator('img').get_attribute('src') == 'assets/monsters/slime.png'
@@ -75,7 +95,10 @@ with sync_playwright() as p:
         assert goblin.locator('.library-monster-stats').count() == 0
         assert slime.locator('h4').evaluate('e => e.firstChild.textContent') == facts['slime']['name']
         assert slime.locator('h4 + .library-subtext').inner_text() == facts['slime']['unknown']
-        assert slime.locator('h4 > .library-monster-stats > .library-monster-stat > span:last-child').all_inner_texts() == ['1d6+3', '1d2+1', '1d4']
+        assert slime.locator('.library-monster-stats > .library-monster-stat > span:last-child').all_inner_texts() == ['1d6+3', '1d2+1', '1d4']
+        assert succubus.locator('.library-monster-abilities .ailment-tag').count() > 0
+        for known in (slime, succubus):
+            assert_monster_title(known, 'h4')
         assert page.locator('#librarybody [data-status="known"] dl').count() == 0
         page.screenshot(path=str(OUT / f'monsters-{width}.png'))
 
@@ -92,7 +115,7 @@ with sync_playwright() as p:
         assert goblin.evaluate('e=>getComputedStyle(e).borderTopStyle') == 'dashed'
         assert slime.evaluate("e=>getComputedStyle(e,'::after').content") == '"›"'
         assert wolf.evaluate("e=>getComputedStyle(e,'::after').content") in ('none', 'normal')
-        known_rights = page.locator('#librarybody [data-status="known"] h4 > .library-monster-stats').evaluate_all(
+        known_rights = page.locator('#librarybody [data-status="known"] .library-monster-stats').evaluate_all(
             'es=>es.map(e=>{const s=e.getBoundingClientRect(),c=e.closest(".library-entry").getBoundingClientRect();return Math.round(c.right-s.right)})')
         if width == 1280:
             assert len(set(known_rights)) == 1, known_rights
@@ -115,18 +138,38 @@ with sync_playwright() as p:
         assert prev.is_disabled() and next_monster.is_enabled()
         position = detail.locator('#librarydetailposition')
         assert position.inner_text() == '1 / 2'
-        assert detail.bounding_box()['width'] <= min(640, width * .94) + 1
+        slime_detail = detail.bounding_box()
+        assert slime_detail['width'] <= min(640, width * .94) + 1
+        assert slime_detail['height'] == (340 if width > 480 else 560), slime_detail
+        assert detail.get_attribute('aria-labelledby') == 'librarydetailtitle'
+        assert_monster_title(detail, 'h2#librarydetailtitle')
         rule = detail.locator('dl').bounding_box()
-        body = detail.locator('#librarydetailbody').bounding_box()
-        assert abs(rule['width'] - body['width']) <= 1, (rule, body)
-        assert prev.bounding_box()['x'] < detail.locator('#librarydetailbody').bounding_box()['x'] < next_monster.bounding_box()['x']
+        body = detail.locator('#librarydetailbody')
+        body_box = body.bounding_box()
+        assert abs(rule['width'] - body_box['width']) <= 1, (rule, body_box)
+        assert prev.bounding_box()['x'] < body_box['x'] < next_monster.bounding_box()['x']
         detail.locator('h2').click()
         assert detail.is_visible()
         next_monster.click()
         assert detail.locator('h2').evaluate('e=>e.firstChild.textContent') == facts['succubus']['name']
         assert position.inner_text() == '2 / 2'
         assert prev.is_enabled() and next_monster.is_disabled()
+        assert detail.locator('.library-monster-abilities .ailment-tag').count() > 0
+        assert_monster_title(detail, 'h2#librarydetailtitle')
+        succubus_detail = detail.bounding_box()
+        assert (succubus_detail['width'], succubus_detail['height']) == (slime_detail['width'], slime_detail['height'])
+        if width <= 480:
+            page.set_viewport_size({'width': width, 'height': 320})
+            assert abs(detail.bounding_box()['height'] - 320 * .94) <= 1
+            controls = (prev, next_monster, position)
+            fixed_boxes = [control.bounding_box() for control in controls]
+            assert body.evaluate('e=>{e.scrollTop=e.scrollHeight;return e.scrollTop}') > 0
+            assert detail.evaluate('e=>e.scrollTop') == 0
+            assert [control.bounding_box() for control in controls] == fixed_boxes
         prev.click()
+        assert body.evaluate('e=>e.scrollTop') == 0
+        if width <= 480:
+            page.set_viewport_size({'width': width, 'height': 900})
         assert detail.locator('h2').evaluate('e=>e.firstChild.textContent') == facts['slime']['name']
         next_monster.click()
         if width < 700:
@@ -251,18 +294,17 @@ with sync_playwright() as p:
               'monster detail navigation/dismissal, tab/filter restore, keyboard isolation, and focus on return')
         context.close()
 
-    # At 840px, the bat's stats wrap to a separate row and still align with the heading's right edge.
+    # At 840px, the bat's stats wrap below the name block and still align with the right edge.
     page = browser.new_page(viewport={'width': 840, 'height': 900})
     page.goto(URL)
     page.evaluate("s.library.monsters.bat = {identified: true, seen: true, count: 0}")
     open_library(page)
-    heading = page.locator('#librarybody [data-library-entry="monster-bat"] h4')
+    heading = page.locator('#librarybody [data-library-entry="monster-bat"] .library-monster-heading')
     edges = heading.evaluate('''heading => {
-        const name = document.createRange();
-        name.selectNode(heading.firstChild);
+        const name = heading.querySelector('.library-monster-name').getBoundingClientRect();
         const stats = heading.querySelector('.library-monster-stats').getBoundingClientRect();
         return {
-            nameBottom: name.getBoundingClientRect().bottom,
+            nameBottom: name.bottom,
             statsTop: stats.top,
             statsRight: stats.right,
             headingRight: heading.getBoundingClientRect().right,
