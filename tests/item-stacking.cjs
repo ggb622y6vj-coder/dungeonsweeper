@@ -120,8 +120,8 @@ console.log('PASS item stacking: one-item transfer into a full inventory, reject
  refused(g,'withdrawItem(0,99)');refused(g,'withdrawItem(0,0)');
  g.run('s.inventory[0].pop()');assert.equal(g.run('withdrawItem(0,99)'),true);
  g.run("s.inventory[0]=['sword',...Array(11).fill('healingPotion')];s.itemBox=['antidote',...Array(12).fill('healingPotion')];itemBoxTab='medicine';renderItemBox()");
- assert.deepEqual(J(g,"$('#itemboxbody').children[0].children.slice(1).map(row=>[row.children[0].textContent,row.children[1].attributes['data-itembox-withdraw']])"),[['解毒剤','0'],['傷薬 ×10','1'],['傷薬 ×2','11']]);
- assert.deepEqual(J(g,"$('#itemboxbody').children[1].children.slice(1).map(row=>[row.children[0].textContent,row.children[1].attributes['data-itembox-deposit']])"),[['傷薬 ×10','1'],['傷薬','11']]);
+ assert.deepEqual(J(g,"$('#itemboxbody').children[0].children.slice(1).map(row=>[row.children[0].textContent,row.children[1].attributes['data-itembox-deposit']])"),[['傷薬 ×10','1'],['傷薬','11']]);
+ assert.deepEqual(J(g,"$('#itemboxbody').children[1].children.slice(1).map(row=>[row.children[0].textContent,row.children[1].attributes['data-itembox-withdraw']])"),[['解毒剤','0'],['傷薬 ×10','1'],['傷薬 ×2','11']]);
  assert.match(g.run("$('#itemboxcapacity').textContent"),/ボックス 3\/100.*所持 3\/10/);
 }
 console.log('PASS item stacking: box capacity, partial-stack deposit/withdraw and chunk representatives in both groups');

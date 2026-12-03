@@ -75,6 +75,7 @@ with sync_playwright() as p:
             page.locator('#itemboxtab-' + tab).click()
             expect(page.locator('#itemboxtab-' + tab)).to_have_attribute('aria-selected', 'true')
             expect(page.locator('#itemboxbody')).to_have_attribute('aria-labelledby', 'itemboxtab-' + tab)
+            expect(box.locator('#itemboxbody > section > h3')).to_have_text(['収納Aの所持品', 'ボックス'])
             expect(box.locator('[data-itembox-group="box"] .itembox-row span')).to_have_text(box_names)
             expect(box.locator('[data-itembox-group="inventory"] .itembox-row span')).to_have_text(inventory_names)
             assert box.locator('[data-itembox-deposit]').evaluate_all('els=>els.map(e=>e.disabled)') == disabled

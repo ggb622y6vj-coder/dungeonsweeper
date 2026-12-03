@@ -767,7 +767,7 @@ function renderItemBox(notice=''){
   button.setAttribute('aria-selected',String(active));button.tabIndex=active?0:-1;
  }
  const body=$('#itemboxbody');body.setAttribute('aria-labelledby','itemboxtab-'+itemBoxTab);body.replaceChildren();
- for(const fromBox of [true,false]){
+ for(const fromBox of [false,true]){
   const group=document.createElement('section'),heading=document.createElement('h3');
   group.setAttribute('data-itembox-group',fromBox?'box':'inventory');
   heading.textContent=fromBox?'ボックス':`${NAMES[i]}の所持品`;group.append(heading);

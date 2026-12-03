@@ -347,7 +347,7 @@ console.log('PASS 121 all states survive JSON, ash-v1, reserve, stairs, death tr
  }
  assert.equal(g.run("$('#inventoryslots').innerHTML.match(/売却 1 G/g).length"),4);
  g.run("s.itemBox=['unid-bound:cursedArmor'];itemBoxTab='body';renderItemBox()");
- assert.equal(g.run("$('#itemboxbody').children[0].children[1].children[1].disabled"),true);
+ assert.equal(g.run("$('#itemboxbody').children[1].children[1].children[1].disabled"),true);
  assert.equal(g.run('withdrawItem(0,0)'),false);
  // Hidden weapon compatibility cannot be probed by browsing the training menu.
  for(const token of ['unid:cursedDagger','unid:cursedStaff']){

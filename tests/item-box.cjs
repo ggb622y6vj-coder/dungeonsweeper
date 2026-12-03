@@ -87,17 +87,18 @@ console.log('PASS item box capacity boundaries, invalid slots/members, town/idle
   for(const id of ids)assert.equal(g.run(`itemBoxCategory(weapon('${id}'))`),tab);
   g.run(`$('#itemboxtab-${tab}').onclick()`);
   assert.equal(g.run(`$('#itemboxtab-${tab}').attributes['aria-selected']`),'true');
-  assert.deepEqual(J(g,"$('#itemboxbody').children[0].children.slice(1).map(row=>+row.children[1].attributes['data-itembox-withdraw'])"),boxSlots);
-  assert.deepEqual(J(g,"$('#itemboxbody').children[1].children.slice(1).map(row=>+row.children[1].attributes['data-itembox-deposit'])"),inventorySlots);
-  assert.deepEqual(J(g,"$('#itemboxbody').children[0].children.slice(1).map(row=>row.children[0].textContent)"),ids.map(id=>g.run(`weapon('${id}').name`)+(tab==='medicine'?' ×2':'')));
-  assert.equal(g.run("$('#itemboxbody').children[1].children.slice(1).every(row=>row.children[1].disabled)"),tab!=='medicine');
-  if(tab!=='medicine')assert.match(g.run("$('#itemboxbody').children[1].children[1].children[0].textContent"),/装備中/);
+  assert.deepEqual(J(g,"$('#itemboxbody').children.map(group=>group.children[0].textContent)"),['収納Aの所持品','ボックス']);
+  assert.deepEqual(J(g,"$('#itemboxbody').children[0].children.slice(1).map(row=>+row.children[1].attributes['data-itembox-deposit'])"),inventorySlots);
+  assert.deepEqual(J(g,"$('#itemboxbody').children[1].children.slice(1).map(row=>+row.children[1].attributes['data-itembox-withdraw'])"),boxSlots);
+  assert.deepEqual(J(g,"$('#itemboxbody').children[1].children.slice(1).map(row=>row.children[0].textContent)"),ids.map(id=>g.run(`weapon('${id}').name`)+(tab==='medicine'?' ×2':'')));
+  assert.equal(g.run("$('#itemboxbody').children[0].children.slice(1).every(row=>row.children[1].disabled)"),tab!=='medicine');
+  if(tab!=='medicine')assert.match(g.run("$('#itemboxbody').children[0].children[1].children[0].textContent"),/装備中/);
  }
  // A grouped medicine button consumes its first original slot, then rows rebuild.
- assert.equal(g.run("$('#itemboxbody').children[0].children[1].children[1].onclick()"),true);
+ assert.equal(g.run("$('#itemboxbody').children[1].children[1].children[1].onclick()"),true);
  assert.deepEqual(J(g,'s.itemBox'),['helm','sword','leather','boots','healingPotion']);
  g.run("$('#itemboxtab-head').onclick()");
- assert.equal(g.run("$('#itemboxbody').children[0].children[1].children[1].onclick()"),true);
+ assert.equal(g.run("$('#itemboxbody').children[1].children[1].children[1].onclick()"),true);
  assert.deepEqual(J(g,'s.itemBox'),['sword','leather','boots','healingPotion']);
  assert.equal(g.run('s.inventory[0].at(-1)'),'helm');
 }
