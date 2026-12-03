@@ -1761,6 +1761,7 @@ const ENEMIES=[
     "resistance": "なし",
     "boss": true,
     "icon": "♛",
+    "regen": 1,
     "summonCap": 4,
     "breath": {
       "element": "氷",
@@ -2709,6 +2710,7 @@ const ENEMIES=[
     "resistance": "なし",
     "boss": false,
     "icon": "◉",
+    "regen": 1,
     "summonCap": 6,
     "breath": null,
     "mageSpellLevel": 0,
@@ -5722,6 +5724,7 @@ const ENEMIES=[
     "resistance": "なし",
     "boss": false,
     "icon": "♣",
+    "regen": 1,
     "summonCap": 4,
     "breath": null,
     "mageSpellLevel": 0,

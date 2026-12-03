@@ -38,7 +38,7 @@ with sync_playwright() as p:
           s.library.monsters={rat:{count:3,firstFloor:1},evileye:{count:1,firstFloor:8},daidaraboti:{count:2,firstFloor:10},
             slime:{count:1,firstFloor:1},poisonslime:{count:1,firstFloor:2},kashadokuro:{count:1},
             dynamotuboro:{count:1},bluedragon:{count:1},poisongiant:{count:1},reaper:{count:1},watcher:{count:1},
-            stone:{count:1},labyrinthlord:{count:1}};
+            stone:{count:1},labyrinthlord:{count:1},blob:{count:1},rafflesia:{count:1}};
           delete s.library.monsterIdentifyVersion;save();''')
         page.reload()
         open_library(page)
@@ -101,6 +101,11 @@ with sync_playwright() as p:
         assert fire.evaluate(STYLE) == fire_resist and fire_resist != ice_resist
         assert tags('daidaraboti').nth(3).get_attribute('class') == 'ailment-tag ailment-ice'
         assert tags('watcher').filter(has_text='氷のブレス').evaluate(STYLE) == ice_resist
+        for key in ('watcher', 'blob', 'rafflesia'):
+            regen = tags(key).filter(has_text='自動回復')
+            assert regen.count() == 1 and regen.inner_text() == '自動回復'
+            red, green, blue = regen.evaluate(r'e => getComputedStyle(e).color.match(/\d+/g).map(Number)')
+            assert green > red and green > blue
         for key, label, kind in (
             ('dynamotuboro', '麻痺のブレス', 'paralysis'), ('bluedragon', '雷のブレス（麻痺）', 'paralysis'),
             ('poisongiant', '毒のブレス', 'poison'), ('reaper', '即死', 'dead'), ('reaper', '毒無効', 'poison-resist'),

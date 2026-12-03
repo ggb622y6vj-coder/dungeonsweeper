@@ -199,3 +199,4 @@
 | 161 | 2026-12-03 | 図書館モンスターの確定名と不確定名を詰め、特殊能力を下段に表示。詳細ダイアログの高さを固定し、本文だけをスクロール | 9d15ab5 | [spec](specs/161-library-name-block-and-fixed-detail-size.md) | [実施](reports/161.md) |
 | 162 | 2026-12-03 | 図書館モンスター一覧の数値セルを個体名と同じ行の右端へ揃え、480px以下の詳細を画像とタイトルの2列にする | a408271 | [spec](specs/162-library-stats-same-row-and-detail-two-columns.md) | [実施](reports/162.md) |
 | 163 | 2026-12-03 | アイテムボックスで所持品の欄をボックスの欄より先に出す | c135045 | [spec](specs/163-itembox-inventory-first.md) | [実施](reports/163.md) |
+| 164 | 2026-12-03 | 敵の特殊能力「自動回復」を追加（地獄の獄卒・ブロブ・ラフレシアがターン終了時にHP1回復、ログは列ごとに1行、図鑑タグは緑） | （統合時に記録） | [spec](specs/164-monster-regeneration.md) | [実施](reports/164.md) |

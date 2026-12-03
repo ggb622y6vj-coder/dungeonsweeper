@@ -16,7 +16,7 @@ function notionMonster(r){
   assert(Number.isInteger(r['呪文使用率']), r['userDefined:ID']+' 呪文使用率 must be an integer percentage');
   assert.equal(typeof r['随伴モンスターID'],'string',r['userDefined:ID']+' 随伴モンスターID');
   assert(Number.isInteger(r['随伴率']) && r['随伴率']>=0 && r['随伴率']<=100,r['userDefined:ID']+' 随伴率');
-  const o={statuses:[],rear:false,flee:0,summon:0,steal:0,drain:0,death:0,resist:[],breath:null,summonCap:null};
+  const o={statuses:[],rear:false,flee:0,summon:0,steal:0,drain:0,death:0,regen:0,resist:[],breath:null,summonCap:null};
   for(let part of unesc(r['特殊']).split(/\s+\/(?:\s+|$)/).map(x=>x.trim()).filter(Boolean)){
     let m;
     if((m=/^(毒|麻痺|石化|恐怖)\/命中時(\d+)%$/.exec(part)))o.statuses.push({type:STATUS[m[1]],chance:pct(m[2])});
@@ -26,6 +26,7 @@ function notionMonster(r){
     else if((m=/^アイテム奪取(\d+)%$/.exec(part)))o.steal=pct(m[1]);
     else if((m=/^Lv吸収(\d+)%$/.exec(part)))o.drain=pct(m[1]);
     else if((m=/^即死(\d+)%$/.exec(part)))o.death=pct(m[1]);
+    else if(part==='自動回復1')o.regen=1;
     else if(/^(毒無効|炎半減|氷半減)$/.test(part))o.resist.push(part);
     else if((m=/^ブレス\s*(\{.*\})$/.exec(part))){o.breath=JSON.parse(m[1]);const effect=/^(.+)[(（]命中時(\d+)[%％]で(毒|麻痺)状態にする[)）]$/.exec(o.breath.element);if(effect){o.breath.element=effect[1];o.breath.statuses=[{type:STATUS[effect[3]],chance:pct(effect[2])}]}}
     else diffs.push(`${r['userDefined:ID']}: unparsed 特殊 "${part}"`);
@@ -39,7 +40,7 @@ function notionMonster(r){
 function gameMonster(e){
   return {id:e.id,name:e.name,unknown:e.unknown,floors:e.floors,level:e.level,hp:e.hp,ac:e.ac,hit:e.hit,attack:e.attack,xp:e.xp,groupSize:e.groupSize,gold:e.gold,race:e.race,swings:e.swings,
     mageResist:e.mageResist,priestResist:e.priestResist,boss:e.boss,statuses:[...e.statuses].map(s=>({type:s.type,chance:s.chance})).sort((a,b)=>a.type.localeCompare(b.type)),
-    partnerId:e.partnerId,partnerRate:e.partnerRate,rear:e.rear,flee:e.flee,summon:e.summon,steal:e.steal,drain:e.drain,death:e.death,resist:e.resistance==='なし'?[]:e.resistance.split('・').sort(),
+    partnerId:e.partnerId,partnerRate:e.partnerRate,rear:e.rear,flee:e.flee,summon:e.summon,steal:e.steal,drain:e.drain,death:e.death,regen:e.regen??0,resist:e.resistance==='なし'?[]:e.resistance.split('・').sort(),
     breath:e.breath,spell:e.spell,mageSpellLevel:e.mageSpellLevel,priestSpellLevel:e.priestSpellLevel,summonCap:e.summon?e.summonCap:null};
 }
 // Blank spell resistance and explicit zero remain equivalent.

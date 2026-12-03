@@ -51,6 +51,7 @@ function libraryMonsterAbilities(d){
  }
  for(const a of d.statuses)if(a.chance>0)abilities.push({label:LIBRARY_STATUS_LABELS[a.type]||a.type,kind:a.type});
  for(const [key,label,kind='other'] of [['steal','アイテム奪取'],['drain','レベル吸収'],['death','即死','dead'],['summon','仲間呼び'],['rear','後衛攻撃'],['flee','逃走']])if(d[key])abilities.push({label,kind});
+ if(d.regen)abilities.push({label:'自動回復',kind:'regen'});
  if(d.resistance&&d.resistance!=='なし'){
   for(const label of d.resistance.split(/[・、]/)){
    const element=label.replace(/(?:無効|半減)$/,'');

@@ -42,6 +42,11 @@ assert.ok(rules.length > 300, 'rules were parsed');
 assert.ok(!rules.some(rule => rule.selector.includes('.party-rank')), 'removed party rank selectors');
 const controls = rules.find(rule => !rule.media && rule.selector === '.controls');
 assert.ok(controls?.declarations.split(';').includes('margin-top:8px'), 'space above dungeon controls');
+const regenerationTag = rules.find(rule => !rule.media && rule.selector === '.ailment-regen');
+const regenerationColor = palette.get(regenerationTag?.declarations.match(/^color:var\((--[\w-]+)\)/)?.[1]);
+assert.match(regenerationColor || '', /^#[\da-f]{6}$/i, 'regeneration tag color uses a palette token');
+const [red, green, blue] = regenerationColor.slice(1).match(/../g).map(channel => parseInt(channel, 16));
+assert.ok(green > red && green > blue, 'regeneration tag text is green');
 
 // Opaque hex colors live in the palette. Translucent ones (#rgba, #rrggbbaa) and the per-floor
 // --theme-* values stay literal.
