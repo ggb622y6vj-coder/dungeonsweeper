@@ -195,3 +195,4 @@
 | 157 | 2026-12-01 | 昇降機の画像を120pxに小さくし、階のテーマ色に合わせる | 3a441a7 | [spec](specs/157-elevator-image-size-tint.md) | [実施](reports/157.md) |
 | 158 | 2026-12-01 | 図書館カードで数値を見出しへ、特殊能力を未確定名の下へ入れ替え、「◆ 守護者」を消し、毒耐性のタグ色を変える | a76029c | [spec](specs/158-library-card-swap-stats-abilities.md) | [実施](reports/158.md) |
 | 159 | 2026-12-01 | モンスターカードを最小表示にし、タップで全情報の詳細ダイアログを開く（×なし・外側で閉じる・前後移動） | 2387e07 | [spec](specs/159-library-monster-detail-dialog.md) | [実施](reports/159.md) |
+| 160 | 2026-12-03 | 図書館モンスター画面のUI整理（Claude Codeウェブセッションがブランチで実装、Codexレビューの必須修正2件を Codex が修正） | 693fc23 | — | [実施](reports/160.md) |
