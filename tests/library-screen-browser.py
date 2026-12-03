@@ -38,6 +38,24 @@ def assert_monster_title(entry, heading):
     assert layout['tagsBelow'], layout
 
 
+def assert_stats_next_to_name(entry):
+    edges = entry.locator('.library-monster-heading').evaluate('''heading => {
+        const name = heading.querySelector('h4').getBoundingClientRect();
+        const stats = heading.querySelector('.library-monster-stats').getBoundingClientRect();
+        return {
+            nameTop: name.top,
+            nameRight: name.right,
+            statsTop: stats.top,
+            statsLeft: stats.left,
+            statsRight: stats.right,
+            headingRight: heading.getBoundingClientRect().right,
+        };
+    }''')
+    assert abs(edges['statsTop'] - edges['nameTop']) <= 1, edges
+    assert edges['statsLeft'] > edges['nameRight'], edges
+    assert abs(edges['statsRight'] - edges['headingRight']) <= 1, edges
+
+
 with sync_playwright() as p:
     options = {'headless': True, 'args': ['--no-sandbox']}
     if CHROME:
@@ -99,6 +117,8 @@ with sync_playwright() as p:
         assert succubus.locator('.library-monster-abilities .ailment-tag').count() > 0
         for known in (slime, succubus):
             assert_monster_title(known, 'h4')
+            if width == 390:
+                assert_stats_next_to_name(known)
         assert page.locator('#librarybody [data-status="known"] dl').count() == 0
         page.screenshot(path=str(OUT / f'monsters-{width}.png'))
 
@@ -148,6 +168,16 @@ with sync_playwright() as p:
         body_box = body.bounding_box()
         assert abs(rule['width'] - body_box['width']) <= 1, (rule, body_box)
         assert prev.bounding_box()['x'] < body_box['x'] < next_monster.bounding_box()['x']
+        if width == 390:
+            sprite = body.locator('.library-sprite').bounding_box()
+            title = body.locator('.library-title').bounding_box()
+            subtext = body.locator('.library-subtext').bounding_box()
+            stats = body.locator('.library-monster-stats').bounding_box()
+            assert sprite['width'] == sprite['height'] == 96, sprite
+            assert title['x'] > sprite['x'] + sprite['width'], (sprite, title)
+            assert abs(title['y'] - sprite['y']) <= 1, (sprite, title)
+            assert stats['y'] >= subtext['y'] + subtext['height'], (subtext, stats)
+            assert title['x'] <= stats['x'] and stats['x'] + stats['width'] <= title['x'] + title['width'], (title, stats)
         detail.locator('h2').click()
         assert detail.is_visible()
         next_monster.click()
@@ -294,24 +324,12 @@ with sync_playwright() as p:
               'monster detail navigation/dismissal, tab/filter restore, keyboard isolation, and focus on return')
         context.close()
 
-    # At 840px, the bat's stats wrap below the name block and still align with the right edge.
+    # At 840px, the bat's stats stay beside the name and align with the right edge.
     page = browser.new_page(viewport={'width': 840, 'height': 900})
     page.goto(URL)
     page.evaluate("s.library.monsters.bat = {identified: true, seen: true, count: 0}")
     open_library(page)
-    heading = page.locator('#librarybody [data-library-entry="monster-bat"] .library-monster-heading')
-    edges = heading.evaluate('''heading => {
-        const name = heading.querySelector('.library-monster-name').getBoundingClientRect();
-        const stats = heading.querySelector('.library-monster-stats').getBoundingClientRect();
-        return {
-            nameBottom: name.bottom,
-            statsTop: stats.top,
-            statsRight: stats.right,
-            headingRight: heading.getBoundingClientRect().right,
-        };
-    }''')
-    assert edges['statsTop'] >= edges['nameBottom'], edges
-    assert abs(edges['statsRight'] - edges['headingRight']) <= 1, edges
-    print('PASS library screen Chromium 840px: wrapped monster stats align with the heading right edge')
+    assert_stats_next_to_name(page.locator('#librarybody [data-library-entry="monster-bat"]'))
+    print('PASS library screen Chromium 840px: monster stats stay beside the name and align with the right edge')
     page.close()
     browser.close()

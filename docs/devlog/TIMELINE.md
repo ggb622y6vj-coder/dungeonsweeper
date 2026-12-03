@@ -197,3 +197,4 @@
 | 159 | 2026-12-01 | モンスターカードを最小表示にし、タップで全情報の詳細ダイアログを開く（×なし・外側で閉じる・前後移動） | 2387e07 | [spec](specs/159-library-monster-detail-dialog.md) | [実施](reports/159.md) |
 | 160 | 2026-12-03 | 図書館モンスター画面のUI整理（Claude Codeウェブセッションがブランチで実装、Codexレビューの必須修正2件を Codex が修正） | 693fc23 | — | [実施](reports/160.md) |
 | 161 | 2026-12-03 | 図書館モンスターの確定名と不確定名を詰め、特殊能力を下段に表示。詳細ダイアログの高さを固定し、本文だけをスクロール | 9d15ab5 | [spec](specs/161-library-name-block-and-fixed-detail-size.md) | [実施](reports/161.md) |
+| 162 | 2026-12-03 | 図書館モンスター一覧の数値セルを個体名と同じ行の右端へ揃え、480px以下の詳細を画像とタイトルの2列にする | 未コミット | [spec](specs/162-library-stats-same-row-and-detail-two-columns.md) | [実施](reports/162.md) |
