@@ -23,11 +23,13 @@ MONSTER_DETAILS = r'''entry => {
         const [label, value] = cell.children;
         return [label.textContent, [value.firstChild.textContent, value.querySelector('small')?.textContent || null]];
     }));
+    const title = entry.querySelector('.library-title');
     return {
         id: entry.querySelector('img').getAttribute('src').split('/').at(-1).replace(/\.png$/, ''),
-        subtext: entry.querySelector('.library-subtext').textContent,
+        header: [...title.children].map(e => [e.tagName, e.classList.contains('library-monster-abilities')
+            ? [...e.children].map(tag => tag.textContent) : e.textContent]),
+        text: entry.innerText,
         sections: sections.map(section => section.querySelector('h3').textContent),
-        redundantHeader: !!entry.querySelector('.library-title :is(.library-monster-stats, .ailment-tag)'),
         threeColumns: lists.every(list => getComputedStyle(list).gridTemplateColumns.split(' ').length === 3),
         overflow: cells.some(cell => [cell, ...cell.children].some(e => e.scrollWidth > e.clientWidth + 1)),
         fields,
@@ -52,15 +54,21 @@ with sync_playwright() as p:
                 const [min, max] = d.groupSize;
                 const group = min === max ? String(min) : `1d${max - min + 1}${min >= 2 ? `+${min - 1}` : ''}`;
                 const range = (min, max) => min === max ? null : `${min}〜${max}`;
-                const dice = ([n, sides, add = 0]) => [
-                    `${n}d${sides}${add > 0 ? '+' : ''}${add || ''}`, range(n + add, n * sides + add)
-                ];
-                const stats = [['HP', ...dice(d.hp)], ['集団数', group, range(min, max)], ['攻撃力', ...dice(d.attack)]];
+                const dice = ([n, sides, add = 0]) => {
+                    const lo = n + add, hi = n * sides + add;
+                    return [`${n}d${sides}${add > 0 ? '+' : ''}${add || ''}`, range(lo, hi) ?? String(lo)];
+                };
+                const hp = dice(d.hp), attack = dice(d.attack);
+                const stats = [['HP', hp[0]], ['集団数', group], ['攻撃力', attack[0]]];
                 const floors = d.floors.map(f => `${f}F`).join('・');
+                const title = d.id === 'labyrinthlord' ? d.name + ' ★ 迷宮の主' : d.name;
+                const header = [['H2', title], ['SMALL', d.unknown], ['SMALL', floors], ['SMALL', `種族：${d.race}`]];
+                const tags = libraryMonsterAbilities(d).map(tag => tag.label);
+                if (tags.length) header.push(['DIV', tags]);
                 const partner = ENEMIES.find(p => p.id === d.partnerId);
-                return {id: d.id, floor: d.floors[0], stats, subtext: `${d.id}・${d.race}・${floors}`,
-                    group: [group, range(min, max)],
-                    hasTags: libraryMonsterAbilities(d).length > 0, partner: partner?.name || null,
+                return {id: d.id, floor: d.floors[0], stats, header,
+                    diceFields: {HP: hp, 物理ダメージ: attack, 群れ: [group, range(min, max)], 金貨: dice(d.gold)},
+                    partner: partner?.name || null,
                     partnerRate: `${Math.round(d.partnerRate * 100)}%`};
             });
         }''')
@@ -77,25 +85,18 @@ with sync_playwright() as p:
         rows = cards.locator('.library-monster-heading > .library-monster-stats')
         stats = rows.evaluate_all('''es => es.map(row => [...row.children].map(cell => {
             const [label, value] = cell.children;
-            return [label.textContent, value.firstChild.textContent, value.querySelector('small')?.textContent ?? null];
+            return [label.textContent, value.textContent];
         }))''')
         assert stats == [d['stats'] for d in expected]
+        assert rows.locator('small').count() == 0
         assert rows.evaluate_all('''rows => rows.every(row => {
             const heading = row.parentElement.getBoundingClientRect();
             const name = row.previousElementSibling.getBoundingClientRect();
             const stats = row.getBoundingClientRect();
             if (Math.abs(name.top - stats.top) > 1 || stats.left <= name.right ||
                 Math.abs(stats.right - heading.right) > 1 || row.scrollWidth > row.clientWidth + 1) return false;
-            return [...row.children].every(cell => {
-                if (Math.abs(cell.getBoundingClientRect().top - stats.top) > 1 ||
-                    cell.scrollWidth > cell.clientWidth + 1) return false;
-                const small = cell.querySelector('small');
-                if (!small) return true;
-                const dice = document.createRange();
-                dice.selectNode(small.parentElement.firstChild);
-                const a = dice.getBoundingClientRect(), b = small.getBoundingClientRect();
-                return a.right <= b.left && a.top < b.bottom && b.top < a.bottom;
-            });
+            return [...row.children].every(cell => Math.abs(cell.getBoundingClientRect().top - stats.top) <= 1 &&
+                cell.scrollWidth <= cell.clientWidth + 1);
         })'''), width
         page.screenshot(path=str(output / f'library-{width}.png'))
 
@@ -104,13 +105,15 @@ with sync_playwright() as p:
         next_monster = page.locator('#librarydetailnext')
         for i, monster in enumerate(expected):
             entry = detail.evaluate(MONSTER_DETAILS)
-            for field in ('id', 'subtext'):
+            for field in ('id', 'header'):
                 assert entry[field] == monster[field], (width, entry, monster)
-            tags_section = ['特殊能力'] if monster['hasTags'] else []
-            assert entry['sections'] == ['識別と出現', '戦闘能力'] + tags_section + ['呪文', '随伴', '戦闘報酬']
-            assert not entry['redundantHeader'] and entry['threeColumns'] and not entry['overflow'], (width, entry)
+            assert monster['id'] not in entry['text'], (width, monster['id'], entry['text'])
+            assert entry['sections'] == ['識別と出現', '戦闘能力', '呪文', '随伴', '戦闘報酬']
+            assert entry['threeColumns'] and not entry['overflow'], (width, entry)
             fields = entry['fields']
-            assert fields['群れ'] == monster['group']
+            assert '不確定名' not in fields
+            for label, expected_value in monster['diceFields'].items():
+                assert fields[label] == expected_value, (monster['id'], label, fields[label], expected_value)
             assert fields['随伴率'] == [monster['partnerRate'], None]
             assert fields.get('随伴モンスター', [None])[0] == monster['partner']
             if entry['id'] == 'slime':

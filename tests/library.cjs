@@ -121,7 +121,7 @@ assert.deepEqual(monsters.filter(e=>e.mark).map(e=>[e.key,e.mark]),[['monster-la
 assert.deepEqual(catalog(g,"librarySelect(libraryCatalog().monsters,{q:'◆ 守護者'})"),[]);
 assert.deepEqual(catalog(g,"librarySelect(libraryCatalog().monsters,{q:'★ 迷宮の主'}).map(e=>e.key)"),['monster-labyrinthlord']);
 const slime=monsters.find(e=>e.key==='monster-slime');
-assert.equal(slime.name,'スライム');assert.equal(slime.detail.subtext,'slime・不定形・1F');
+assert.equal(slime.name,'スライム');assert.equal(slime.detail.floors,'1F');assert.equal(slime.detail.race,'種族：不定形');
 assert.equal(slime.sprite,'assets/monsters/slime.png','identified monsters use their own sprite');
 assert.equal(g.run('ENEMIES.length'),114);
 for(const d of JSON.parse(g.run('JSON.stringify(ENEMIES)'))){
@@ -161,7 +161,8 @@ console.log('PASS library: complete catalog, floor order, labyrinth lord mark, o
  assert.deepEqual(pick('monsters',{q:'スライム 獣'}),[],'all terms must match');
  assert.deepEqual(pick('monsters',{q:'2d5+3'}),[]);
  assert.deepEqual(pick('monsters',{q:'HP'}),['monster-slime']);
- assert.deepEqual(pick('monsters',{q:'SLIME・不定形・1F HP 1d6+3 4〜9 群れ 2〜3 物理ダメージ 1d4 使用率 0% 経験値 6'}),['monster-slime']);
+ assert.deepEqual(pick('monsters',{q:'SLIME'}),[],'identified monster IDs are hidden from search');
+ assert.deepEqual(pick('monsters',{q:'不定形 1F 種族：不定形 HP 1d6+3 4〜9 群れ 2〜3 物理ダメージ 1d4 使用率 0% 経験値 6'}),['monster-slime']);
  assert.deepEqual(pick('monsters',{q:'HP 1d6+3 4〜9 集団数 1d2+1 2〜3 攻撃力 1d4 1〜4'}),['monster-slime']);
  for (const q of ['1〜2','詠唱率','呪文抵抗','0/0','宝物グループ','初撃破階']) {
   assert.deepEqual(pick('monsters',{q}),[],q);
@@ -197,7 +198,7 @@ console.log('PASS library: complete catalog, floor order, labyrinth lord mark, o
   slime:{identified:true},wolf:{seen:true},evileye:{identified:true},kashadokuro:{identified:true},
   watcher:{identified:true},blob:{identified:true},rafflesia:{seen:true},reaper:{identified:true},labyrinthlord:{identified:true},
   poisonslime:{identified:true},poisongiant:{identified:true},highmage:{identified:true},minogate:{identified:true},
-  wight:{identified:true},daidaraboti:{identified:true},fleshgolem:{identified:true}
+  wight:{identified:true},daidaraboti:{identified:true},fleshgolem:{identified:true},scout:{identified:true},rat:{identified:true}
  };
  var guardian=ENEMIES.find(d=>d.boss&&d.id!=='labyrinthlord');
  s.library.monsters[guardian.id]={identified:true};
@@ -224,7 +225,7 @@ console.log('PASS library: complete catalog, floor order, labyrinth lord mark, o
  assert.deepEqual(summary.children.map(({children:[label,value]})=>[
   label.textContent,value.textContent,...value.children.filter(e=>e.tagName).map(e=>[e.tagName,e.textContent])
  ]),[
-  ['HP','1d6+3',['SMALL','4〜9']],['集団数','1d2+1',['SMALL','2〜3']],['攻撃力','1d4',['SMALL','1〜4']]
+  ['HP','1d6+3'],['集団数','1d2+1'],['攻撃力','1d4']
  ]);
  assert.deepEqual(title('wolf').map(e=>[e.tagName,e.textContent]),[['H4',g.run("enemyDefinition('wolf').unknown")]]);
  assert.deepEqual(title('goblin').map(e=>e.tagName),['H4']);
@@ -242,18 +243,25 @@ console.log('PASS library: complete catalog, floor order, labyrinth lord mark, o
   assert.equal(abilities.className,'library-monster-abilities');
   return abilities.children.map(e=>[e.textContent,e.className]);
  };
- assert.deepEqual(tags('evileye'),[['麻痺','ailment-tag ailment-paralysis'],['石化','ailment-tag ailment-stone'],['後衛攻撃','ailment-tag ailment-other']]);
- assert.deepEqual(tags('kashadokuro'),[['炎のブレス','ailment-tag ailment-fire'],['炎半減','ailment-tag ailment-fire']]);
+ assert.deepEqual(tags('evileye'),[['麻痺','ailment-tag ailment-paralysis'],['石化','ailment-tag ailment-stone'],['後衛攻撃','ailment-tag ailment-rear']]);
+ assert.deepEqual(tags('kashadokuro'),[['炎のブレス','ailment-tag ailment-fire'],['炎半減','ailment-tag ailment-resist']]);
+ for(const [id,label,kind] of [
+  ['wight','レベル吸収','drain'],['scout','アイテム奪取','steal'],['rat','仲間呼び','summon'],['scout','逃走','flee']
+ ]){
+  assert.ok(tags(id).some(([text,cls])=>text===label&&cls===`ailment-tag ailment-${kind}`));
+ }
  assert.deepEqual(tags('watcher')[0],['氷のブレス','ailment-tag ailment-ice']);
  for(const id of ['watcher','blob','daidaraboti','fleshgolem']){
   assert.deepEqual(tags(id).filter(([label])=>label.startsWith('自動回復')),[['自動回復','ailment-tag ailment-regen']]);
  }
  assert.deepEqual(title('rafflesia').map(e=>[e.tagName,e.textContent]),[['H4','巨大な花']]);
  assert.ok(tags('reaper').some(([label,cls])=>label==='即死'&&cls==='ailment-tag ailment-dead'));
- assert.ok(tags('reaper').some(([label,cls])=>label==='毒無効'&&cls==='ailment-tag ailment-poison-resist'));
+ assert.ok(tags('reaper').some(([label,cls])=>label==='毒無効'&&cls==='ailment-tag ailment-resist'));
  assert.ok(tags('poisonslime').some(([label,cls])=>label==='毒'&&cls==='ailment-tag ailment-poison'));
  assert.ok(tags('poisongiant').some(([label,cls])=>label==='毒のブレス'&&cls==='ailment-tag ailment-poison'));
- assert.deepEqual(catalog(g,"libraryMonsterAbilities({...enemyDefinition('slime'),resistance:'毒半減'})"),[{label:'毒半減',kind:'poison-resist'}]);
+ assert.deepEqual(catalog(g,"libraryMonsterAbilities({...enemyDefinition('slime'),resistance:'毒半減・炎無効、氷半減'})"),[
+  {label:'毒半減',kind:'resist'},{label:'炎無効',kind:'resist'},{label:'氷半減',kind:'resist'}
+ ]);
  assert.ok(g.run("$('#librarybody').children.filter(e=>e.attributes['data-status']==='known').every(e=>e.tabIndex===0&&e.attributes['aria-haspopup']==='dialog'&&typeof e.onclick==='function'&&!e.children.some(c=>c.tagName==='DL'))"));
  assert.deepEqual(catalog(g,"monsterCard('wolf').children.find(e=>e.tagName==='DL').children.map(e=>e.textContent)"),['種族',g.run("enemyDefinition('wolf').race"),'撃破数','0体']);
  assert.ok(g.run("['wolf','goblin'].every(id=>!monsterCard(id).onclick&&monsterCard(id).tabIndex===undefined)"));
@@ -278,16 +286,16 @@ console.log('PASS library: complete catalog, floor order, labyrinth lord mark, o
  `);
  assert.equal(g.run('detail.open && document.activeElement===opener && prev.disabled && !next.disabled'),true);
  assert.equal(g.run("detailCard().children[0].children[0].src"),'assets/monsters/slime.png');
- assert.deepEqual(catalog(g,"detailCard().children[1].children.map(e=>[e.tagName,e.textContent,e.id])"),[
-  ['H2','スライム','librarydetailtitle'],['SMALL','slime・不定形・1F',null]
+ const detailTitle=()=>catalog(g,"detailCard().children[1].children.map(e=>[e.tagName,e.textContent,e.id])");
+ assert.deepEqual(detailTitle(),[
+  ['H2','スライム','librarydetailtitle'],['SMALL','不定形',null],['SMALL','1F',null],['SMALL','種族：不定形',null]
  ]);
+ assert.equal(g.run("$('#librarydetailposition').textContent"),'1 / 2');
  const detailSections=()=>catalog(g,`detailCard().children.slice(2).map(({children:[heading,body]})=>[
-  heading.textContent, body.tagName==='DL'
-   ? body.children.map(({children:[label,value]})=>[label.textContent,value.textContent,...value.children.filter(e=>e.tagName).map(e=>[e.tagName,e.textContent])])
-   : body.children.map(e=>[e.className,e.textContent])
+  heading.textContent,body.children.map(({children:[label,value]})=>[label.textContent,value.textContent,...value.children.filter(e=>e.tagName).map(e=>[e.tagName,e.textContent])])
  ])`);
  assert.deepEqual(detailSections(),[
-  ['識別と出現',[['不確定名','不定形'],['群れ','1d2+1',['SMALL','2〜3']],['Lv','1'],['撃破数','0体']]],
+  ['識別と出現',[['群れ','1d2+1',['SMALL','2〜3']],['Lv','1'],['撃破数','0体']]],
   ['戦闘能力',[['HP','1d6+3',['SMALL','4〜9']],['物理ダメージ','1d4',['SMALL','1〜4']],['AC','9'],['攻撃回数','1回'],['命中補正','1']]],
   ['呪文',[['使用率','0%'],['魔法使いLv','0'],['僧侶Lv','0'],['魔法使い抵抗','0%'],['僧侶抵抗','0%']]],
   ['随伴',[['随伴率','40%'],['随伴モンスター',g.run("enemyDefinition('ameba').unknown")]]],
@@ -295,9 +303,14 @@ console.log('PASS library: complete catalog, floor order, labyrinth lord mark, o
  ]);
  g.run('prev.onclick();next.onclick();next.onclick()');
  assert.equal(g.run("detailCard().children[0].children[0].src"),'assets/monsters/rat.png');
- assert.deepEqual(detailSections().map(([heading])=>heading),['識別と出現','戦闘能力','特殊能力','呪文','随伴','戦闘報酬']);
- assert.deepEqual(detailSections()[2][1],[['ailment-tag ailment-other','仲間呼び']]);
- assert.deepEqual(detailSections()[4][1],[['随伴率','40%'],['随伴モンスター',g.run("enemyDefinition('wolf').unknown")]]);
+ assert.equal(g.run("$('#librarydetailposition').textContent"),'2 / 2');
+ assert.deepEqual(detailTitle(),[
+  ['H2','ミソカネズミ','librarydetailtitle'],['SMALL',g.run("enemyDefinition('rat').unknown"),null],
+  ['SMALL','1F',null],['SMALL','種族：獣',null],['DIV',null,null]
+ ]);
+ assert.deepEqual(catalog(g,"detailCard().children[1].children[4].children.map(e=>[e.className,e.textContent])"),[['ailment-tag ailment-summon','仲間呼び']]);
+ assert.deepEqual(detailSections().map(([heading])=>heading),['識別と出現','戦闘能力','呪文','随伴','戦闘報酬']);
+ assert.deepEqual(detailSections()[3][1],[['随伴率','40%'],['随伴モンスター',g.run("enemyDefinition('wolf').unknown")]]);
  assert.equal(g.run('!prev.disabled && next.disabled'),true);
  g.run('prev.onclick()');
  assert.equal(g.run("detailCard().children[0].children[0].src"),'assets/monsters/slime.png');
@@ -309,7 +322,7 @@ console.log('PASS library: complete catalog, floor order, labyrinth lord mark, o
  g.run('detail.onpointerdown(outside);detail.onclick(outside)');
  assert.equal(g.run('detail.open'),false);
  g.run("$('#libraryback').onclick();s.library.monsters.wolf.identified=true;$('#libraryopen').onclick();opener=$('#librarybody').children.find(e=>e.attributes['data-library-entry']==='monster-rat');opener.focus=()=>{};opener.onclick()");
- assert.deepEqual(detailSections()[4][1],[['随伴率','40%'],['随伴モンスター','ハイウルフ']]);
+ assert.deepEqual(detailSections()[3][1],[['随伴率','40%'],['随伴モンスター','ハイウルフ']]);
  console.log('PASS library: complete monster detail, filtered previous/next, boundaries and backdrop dismissal');
 }
 
@@ -317,9 +330,10 @@ console.log('PASS library: complete catalog, floor order, labyrinth lord mark, o
  const g=game();
  g.run("s.library.monsters={rat:{identified:true},daidaraboti:{identified:true,count:2},wolf:{seen:true}}");
  const find=(q)=>catalog(g,`librarySelect(libraryCatalog().monsters,{q:${JSON.stringify(q)}}).map(e=>e.key)`);
- assert.deepEqual(find('daidaraboti・人型・9F・10F 群れ -3 15〜150 5〜45 90〜160 30% 随伴率 0%'),['monster-daidaraboti']);
+ assert.deepEqual(find('daidaraboti'),[]);
+ assert.deepEqual(find('巨大な影 9F・10F 種族：人型 後衛攻撃 群れ -3 15〜150 5〜45 90〜160 30% 随伴率 0%'),['monster-daidaraboti']);
  const giant=catalog(g,"libraryCatalog().monsters.find(e=>e.key==='monster-daidaraboti').detail");
- assert.deepEqual(giant.sections[0].fields,[['不確定名','巨大な影'],['群れ','1'],['Lv','10'],['撃破数','2体']]);
+ assert.deepEqual(giant.sections[0].fields,[['群れ','1'],['Lv','10'],['撃破数','2体']]);
  assert.deepEqual(giant.sections.find(s=>s.heading==='随伴').fields,[['随伴率','0%']]);
  assert.deepEqual(catalog(g,"libraryDiceField('金貨',[2,1,3])"),['金貨','2d1+3','5']);
  assert.deepEqual(catalog(g,'libraryMonsterStats({hp:[2,1,3],groupSize:[1,1],attack:[1,1]})'),[
@@ -331,7 +345,7 @@ console.log('PASS library: complete catalog, floor order, labyrinth lord mark, o
  g.run('s.library.monsters.wolf.identified=true');
  assert.deepEqual(find('ミソカネズミ 随伴モンスター ハイウルフ'),['monster-rat']);
  assert.deepEqual(find('ミソカネズミ '+g.run("enemyDefinition('wolf').unknown")),[]);
- assert.deepEqual(find('wolf'),['monster-wolf']);
+ assert.deepEqual(find('wolf'),[]);
  console.log('PASS library: detail search, dice bounds, and partner names follow identification');
 }
 
@@ -406,6 +420,9 @@ assert.match(html,/<section id="library"/);
 const detailMarkup=html.match(/<dialog id="librarydetaildialog"[^>]*>([\s\S]*?)<\/dialog>/)?.[1];
 assert.ok(detailMarkup,'monster detail uses the dedicated dialog in index.html');
 assert.deepEqual([...detailMarkup.matchAll(/<button[^>]*>(.*?)<\/button>/g)].map(match=>match[1]),['&lt;','&gt;']);
+const detailFooter=detailMarkup.match(/<footer id="librarydetailfooter">([\s\S]*?)<\/footer>/)?.[1];
+assert.ok(detailFooter,'monster detail has a separate footer');
+assert.deepEqual([...detailFooter.matchAll(/id="([^"]+)"/g)].map(match=>match[1]),['librarydetailprev','librarydetailposition','librarydetailnext']);
 assert.doesNotMatch(fs.readFileSync('dist/library.js','utf8'),/innerHTML|insertAdjacentHTML|outerHTML/);
 console.log('PASS library: the monster detail dialog has only the two navigation buttons and uses text nodes');
 

@@ -38,8 +38,8 @@ with sync_playwright() as p:
             box = e.bounding_box()
             assert box and box['x'] >= 0 and box['x'] + box['width'] <= width + 1, (width, box)
             e.click()
-            subtext = page.locator('#librarydetaildialog .library-subtext').inner_text()
-            assert subtext.endswith(f'・{floor}'), subtext
+            subtext = page.locator('#librarydetaildialog .library-title > .library-subtext').nth(1)
+            assert subtext.inner_text() == floor, subtext.inner_text()
             page.keyboard.press('Escape')
         assert '炎半減' in page.locator('[data-library-entry="monster-kashadokuro"]').inner_text()
         assert page.evaluate('document.documentElement.scrollWidth') <= width

@@ -50,30 +50,24 @@ function libraryMonsterAbilities(d){
   abilities.push({label:`${element}のブレス${effects.map(label=>`（${label}）`).join('')}`,kind:LIBRARY_ELEMENT_TAGS[element]||'other'});
  }
  for(const a of d.statuses)if(a.chance>0)abilities.push({label:LIBRARY_STATUS_LABELS[a.type]||a.type,kind:a.type});
- for(const [key,label,kind='other'] of [['steal','アイテム奪取'],['drain','レベル吸収'],['death','即死','dead'],['summon','仲間呼び'],['rear','後衛攻撃'],['flee','逃走']])if(d[key])abilities.push({label,kind});
+ for(const [key,label] of [
+  ['steal','アイテム奪取'],['drain','レベル吸収'],['death','即死'],['summon','仲間呼び'],['rear','後衛攻撃'],['flee','逃走']
+ ])if(d[key])abilities.push({label,kind:key==='death'?'dead':key});
  if(d.regen)abilities.push({label:'自動回復',kind:'regen'});
  if(d.resistance&&d.resistance!=='なし'){
-  for(const label of d.resistance.split(/[・、]/)){
-   const element=label.replace(/(?:無効|半減)$/,'');
-   const kind=label==='毒無効'||label==='毒半減'?'poison-resist':LIBRARY_ELEMENT_TAGS[element]||'other';
-   abilities.push({label,kind});
-  }
+  for(const label of d.resistance.split(/[・、]/))abilities.push({label,kind:'resist'});
  }
  return abilities;
 }
 function libraryMonsterStats(d){
- const options={showFixedRange:false};
- return [libraryDiceField('HP',d.hp,options),libraryGroupField('集団数',d.groupSize),libraryDiceField('攻撃力',d.attack,options)];
+ return [['HP',libraryDice(d.hp)],['集団数',libraryGroupDice(d.groupSize)],['攻撃力',libraryDice(d.attack)]];
 }
 function libraryRange(min,max){
  return min===max?String(min):`${min}〜${max}`;
 }
-function libraryDiceField(label,dice,{showFixedRange=true}={}){
+function libraryDiceField(label,dice){
  const [count,sides,add=0]=dice;
- const min=count+add,max=count*sides+add;
- const field=[label,libraryDice(dice)];
- if(showFixedRange||min!==max)field.push(libraryRange(min,max));
- return field;
+ return [label,libraryDice(dice),libraryRange(count+add,count*sides+add)];
 }
 function libraryGroupField(label,size){
  const [min,max]=size;
@@ -81,22 +75,22 @@ function libraryGroupField(label,size){
  if(min!==max)field.push(libraryRange(min,max));
  return field;
 }
-function libraryMonsterDetail(d,record,tags,records){
+function libraryMonsterDetail(d,record,records){
  const floors=d.floors.map(f=>`${f}F`).join('・');
  const partner=ENEMIES.find(enemy=>enemy.id===d.partnerId);
  const partnerName=partner&&(records[partner.id]?.identified?partner.name:partner.unknown||'？？？');
  const percent=rate=>`${Math.round(rate*100)}%`;
  return {
-  subtext:`${d.id}・${d.race}・${floors}`,
+  floors,
+  race:`種族：${d.race}`,
   sections:[
    {heading:'識別と出現',fields:[
-    ['不確定名',d.unknown||''],libraryGroupField('群れ',d.groupSize),['Lv',String(d.level)],['撃破数',`${record.count||0}体`]
+    libraryGroupField('群れ',d.groupSize),['Lv',String(d.level)],['撃破数',`${record.count||0}体`]
    ]},
    {heading:'戦闘能力',fields:[
     libraryDiceField('HP',d.hp),libraryDiceField('物理ダメージ',d.attack),
     ['AC',String(d.ac)],['攻撃回数',`${d.swings}回`],['命中補正',String(d.hit)]
    ]},
-   ...(tags.length?[{heading:'特殊能力',tags}]:[]),
    {heading:'呪文',fields:[
     ['使用率',percent(d.spell)],['魔法使いLv',String(d.mageSpellLevel)],['僧侶Lv',String(d.priestSpellLevel)],
     ['魔法使い抵抗',percent(d.mageResist)],['僧侶抵抗',percent(d.priestResist)]
@@ -130,7 +124,7 @@ function libraryNormalize(text){return String(text).normalize('NFKC').toLowerCas
 function librarySearchText(entry){
  const card=[...entry.tags.map(t=>t.label),entry.subtext,...(entry.stats||[]).flat(),...entry.facts.flat()];
  const detail=entry.detail
-  ? [entry.detail.subtext,...entry.detail.sections.flatMap(({heading,fields,tags})=>[heading,...(fields?fields.flat():tags.map(t=>t.label))])]
+  ? [entry.detail.floors,entry.detail.race,...entry.detail.sections.flatMap(({heading,fields})=>[heading,...fields.flat()])]
   : [];
  return libraryNormalize([entry.name,entry.mark,...card,...detail].filter(Boolean).join(' '));
 }
@@ -143,7 +137,7 @@ function libraryCatalog(){
   const record=lib.monsters[d.id],known=!!record?.identified,seen=known||!!record?.seen||record?.count>0;
   const status=known?'known':seen?'seen':'unknown';
   const tags=known?libraryMonsterAbilities(d):[];
-  const detail=known?libraryMonsterDetail(d,record,tags,lib.monsters):undefined;
+  const detail=known?libraryMonsterDetail(d,record,lib.monsters):undefined;
   return {key:'monster-'+d.id,category:'monsters',status,order,group:d.floors[0],groupLabel:`${d.floors[0]}F`,
    name:known?d.name:seen?(d.unknown||'？？？'):'？？？',
    mark:known&&d.id==='labyrinthlord'?'★ 迷宮の主':'',
@@ -281,14 +275,13 @@ function libraryUI() {
       nameBlock.className = 'library-monster-name';
       const stats = document.createElement('span');
       stats.className = 'library-monster-stats';
-      for (const [label, value, range] of entry.stats) {
+      for (const [label, value] of entry.stats) {
         const cell = document.createElement('span');
         cell.className = 'library-monster-stat';
         const caption = libraryElement('span', label);
         caption.className = 'library-monster-stat-label';
         const description = libraryElement('span', value);
         description.className = 'library-monster-stat-value';
-        if (range) description.append(' ', libraryElement('small', range));
         cell.append(caption, description);
         stats.append(cell);
       }
@@ -322,28 +315,28 @@ function libraryUI() {
     title.className = 'library-title';
     const heading = libraryElement('h2', entry.mark ? `${entry.name} ${entry.mark}` : entry.name);
     heading.id = 'librarydetailtitle';
-    const subtext = libraryElement('small', entry.detail.subtext);
-    subtext.className = 'library-subtext';
-    title.append(heading, subtext);
+    title.append(heading);
+    for (const text of [entry.subtext, entry.detail.floors, entry.detail.race]) {
+      const subtext = libraryElement('small', text);
+      subtext.className = 'library-subtext';
+      title.append(subtext);
+    }
+    if (entry.tags.length) title.append(monsterAbilities(entry.tags));
     el.append(sprite(entry), title);
 
     for (const section of entry.detail.sections) {
       const block = document.createElement('section');
       block.className = 'library-detail-section';
       block.append(libraryElement('h3', section.heading));
-      if (section.fields) {
-        const list = document.createElement('dl');
-        for (const [label, value, range] of section.fields) {
-          const cell = document.createElement('div');
-          const description = libraryElement('dd', value);
-          if (range) description.append(' ', libraryElement('small', range));
-          cell.append(libraryElement('dt', label), description);
-          list.append(cell);
-        }
-        block.append(list);
-      } else {
-        block.append(monsterAbilities(section.tags));
+      const list = document.createElement('dl');
+      for (const [label, value, range] of section.fields) {
+        const cell = document.createElement('div');
+        const description = libraryElement('dd', value);
+        if (range) description.append(' ', libraryElement('small', range));
+        cell.append(libraryElement('dt', label), description);
+        list.append(cell);
       }
+      block.append(list);
       el.append(block);
     }
     return el;

@@ -14,11 +14,11 @@ chrome_path = os.environ.get('CHROME_PATH') or next((p for p in (
 ) if Path(p).exists()), None)
 output = Path(os.environ.get('LIBRARY_FIELDS_SCREENSHOT_DIR', '/tmp/library-fields-browser'))
 output.mkdir(parents=True, exist_ok=True)
-SECTIONS = ['識別と出現', '戦闘能力', '特殊能力', '呪文', '随伴', '戦闘報酬']
+SECTIONS = ['識別と出現', '戦闘能力', '呪文', '随伴', '戦闘報酬']
 # Spot checks straight from data/monsters.csv (HP, 物理ダメージ, 経験値, 出現階, 種族).
 CSV = {'rat': ('獣', '1F', '1d6+2', '1d5', '15'), 'evileye': ('魔獣', '8F', '6d8', '1d10', '3000'),
        'daidaraboti': ('人型', '9F・10F', '15d10', '5d9', '4500')}
-STYLE = 'e=>{const c=getComputedStyle(e);return [c.color,c.backgroundColor,c.borderTopColor].join()}'
+STYLE = 'e=>{const c=getComputedStyle(e);return [c.color,c.backgroundColor,c.borderTopColor]}'
 
 with sync_playwright() as p:
     options = {'headless': True, 'args': ['--no-sandbox']}
@@ -38,7 +38,7 @@ with sync_playwright() as p:
           s.library.monsters={rat:{count:3,firstFloor:1},evileye:{count:1,firstFloor:8},daidaraboti:{count:2,firstFloor:10},
             slime:{count:1,firstFloor:1},poisonslime:{count:1,firstFloor:2},kashadokuro:{count:1},
             dynamotuboro:{count:1},bluedragon:{count:1},poisongiant:{count:1},reaper:{count:1},watcher:{count:1},
-            stone:{count:1},labyrinthlord:{count:1},blob:{count:1},rafflesia:{count:1}};
+            stone:{count:1},labyrinthlord:{count:1},blob:{count:1},rafflesia:{count:1},scout:{count:1},wight:{count:1}};
           delete s.library.monsterIdentifyVersion;save();''')
         page.reload()
         open_library(page)
@@ -65,7 +65,9 @@ with sync_playwright() as p:
             assert e.locator('dl').count() == 0
             e.click()
             assert detail.locator('.library-detail-section h3').all_inner_texts() == SECTIONS
-            assert detail.locator('.library-subtext').inner_text() == f'{key}・{race}・{floor}'
+            assert detail.locator('.library-subtext').all_inner_texts() == [
+                e.locator('.library-subtext').inner_text(), floor, f'種族：{race}']
+            assert key not in detail.inner_text()
             fields = dict(zip(detail.locator('dt').all_inner_texts(),
                               detail.locator('dd').evaluate_all('es=>es.map(e=>e.firstChild.textContent)')))
             assert tuple(fields[label] for label in ('HP', '物理ダメージ', '経験値')) == (hp, dmg, xp), fields
@@ -98,13 +100,33 @@ with sync_playwright() as p:
         assert '%' not in page.locator('#librarybody').inner_text()
         assert page.locator('.library-chance').count() == 0
         assert [t.inner_text() for t in tags('daidaraboti').all()] == ['麻痺', '後衛攻撃', '自動回復', '炎半減', '氷半減']
-        fire_resist = tags('daidaraboti').nth(3).evaluate(STYLE)
-        ice_resist = tags('daidaraboti').nth(4).evaluate(STYLE)
+        def shared_style(kind):
+            return page.evaluate(f'''kind => {{
+                const tag = document.createElement('span');
+                tag.className = 'ailment-tag ailment-' + kind;
+                document.body.append(tag);
+                const style = ({STYLE})(tag);
+                tag.remove();
+                return style;
+            }}''', kind)
+
+        gray = shared_style('stone')
+        assert gray == ['rgb(214, 216, 207)', 'rgb(60, 60, 55)', 'rgb(146, 144, 135)']
+        for key, label in (
+            ('daidaraboti', '炎半減'), ('daidaraboti', '氷半減'), ('kashadokuro', '炎半減'), ('reaper', '毒無効'),
+        ):
+            resistance = tags(key).filter(has_text=label)
+            assert resistance.get_attribute('class') == 'ailment-tag ailment-resist'
+            assert resistance.evaluate(STYLE) == gray
         fire = tags('kashadokuro').filter(has_text='炎のブレス')
         assert fire.get_attribute('class') == 'ailment-tag ailment-fire'
-        assert fire.evaluate(STYLE) == fire_resist and fire_resist != ice_resist
-        assert tags('daidaraboti').nth(4).get_attribute('class') == 'ailment-tag ailment-ice'
-        assert tags('watcher').filter(has_text='氷のブレス').evaluate(STYLE) == ice_resist
+        fire_style = fire.evaluate(STYLE)
+        assert fire_style == shared_style('fire') != gray
+        ice = tags('watcher').filter(has_text='氷のブレス')
+        assert ice.get_attribute('class') == 'ailment-tag ailment-ice'
+        ice_style = ice.evaluate(STYLE)
+        assert ice_style == shared_style('ice') != gray
+        assert fire_style != ice_style
         for key in ('watcher', 'blob', 'rafflesia', 'daidaraboti'):
             regen = tags(key).filter(has_text='自動回復')
             assert regen.count() == 1 and regen.inner_text() == '自動回復'
@@ -112,22 +134,36 @@ with sync_playwright() as p:
             assert green > red and green > blue
         for key, label, kind in (
             ('dynamotuboro', '麻痺のブレス', 'paralysis'), ('bluedragon', '雷のブレス（麻痺）', 'paralysis'),
-            ('poisongiant', '毒のブレス', 'poison'), ('reaper', '即死', 'dead'), ('reaper', '毒無効', 'poison-resist'),
+            ('poisongiant', '毒のブレス', 'poison'), ('reaper', '即死', 'dead'),
+            ('rat', '仲間呼び', 'summon'),
         ):
             tag = tags(key).filter(has_text=label)
             assert tag.inner_text() == label and tag.get_attribute('class') == f'ailment-tag ailment-{kind}'
-        assert tags('rat').first.inner_text() == '仲間呼び' and 'ailment-other' in tags('rat').first.get_attribute('class')
+        assert tags('rat').first.inner_text() == '仲間呼び'
         assert tags('slime').count() == 0, 'slime no longer inflicts poison'
-        # Same colours as the party-screen tags (same shared CSS classes).
-        for key, kind in (('poisonslime', 'poison'), ('evileye', 'paralysis'), ('evileye', 'stone')):
+        # Poison and paralysis still use the shared party colours.
+        for key, kind in (('poisonslime', 'poison'), ('evileye', 'paralysis')):
             select(key)
             lib = page.locator(f'[data-library-entry="monster-{key}"] .library-monster-abilities .ailment-{kind}')
-            ref = page.evaluate(f'''(()=>{{const e=document.createElement('span');e.className='ailment-tag ailment-{kind}';
-              document.body.append(e);const c=getComputedStyle(e),v=[c.color,c.backgroundColor,c.borderTopColor].join();e.remove();return v}})()''')
-            assert lib.evaluate(STYLE) == ref, (kind, lib.evaluate(STYLE), ref)
-        other = tags('rat').first.evaluate(STYLE)
+            assert lib.evaluate(STYLE) == shared_style(kind), kind
+
+        distinct_styles = []
+        for key, labels in (
+            ('evileye', ('石化', '後衛攻撃')), ('wight', ('レベル吸収',)),
+            ('scout', ('アイテム奪取', '逃走')), ('rat', ('仲間呼び',)),
+        ):
+            card_tags = tags(key)
+            for label in labels:
+                distinct_styles.append(card_tags.filter(has_text=label).evaluate(STYLE))
+            card_styles = card_tags.evaluate_all(f'es=>es.map({STYLE})')
+            page.locator(f'[data-library-entry="monster-{key}"]').click()
+            assert detail.locator('.library-title .ailment-tag').evaluate_all(f'es=>es.map({STYLE})') == card_styles
+            page.keyboard.press('Escape')
+        assert all(style != gray for style in distinct_styles)
+        assert all(len(set(component)) == 6 for component in zip(*distinct_styles)), distinct_styles
+        summon = tags('rat').first.evaluate(STYLE)
         poison = tags('poisonslime').filter(has_text='毒').evaluate(STYLE)
-        assert other != poison
+        assert summon != poison
         assert tags('poisongiant').filter(has_text='毒のブレス').evaluate(STYLE) == poison
         assert tags('reaper').filter(has_text='毒無効').evaluate(STYLE) != poison
         # Tags wrap inside the entry without horizontal overflow.
@@ -137,8 +173,7 @@ with sync_playwright() as p:
         page.locator('[data-library-entry="monster-daidaraboti"]').click()
         assert detail.is_visible()
         assert detail.locator('dd small').all_inner_texts() == ['15〜150', '5〜45', '90〜160']
-        ability_section = detail.locator('.library-detail-section').filter(has=page.get_by_role('heading', name='特殊能力'))
-        assert ability_section.locator('.ailment-tag').evaluate_all(f'es=>es.map({STYLE})') == [
+        assert detail.locator('.library-title .ailment-tag').evaluate_all(f'es=>es.map({STYLE})') == [
             tag.evaluate(STYLE) for tag in
             page.locator('[data-library-entry="monster-daidaraboti"] .ailment-tag').all()
         ]

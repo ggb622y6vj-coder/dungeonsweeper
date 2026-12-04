@@ -69,8 +69,8 @@ const libraryContext = vm.createContext({
 });
 vm.runInContext(fs.readFileSync(path.join(root, 'dist/library.js'), 'utf8'), libraryContext);
 for (const id of ['succubus', 'daidaraboti']) {
-  const value = vm.runInContext(`libraryMonsterDetail(ENEMIES.find(d=>d.id==='${id}'),{count:0},[],{}).subtext`, libraryContext);
-  assert.ok(value.endsWith('・9F・10F'), value);
+  const value = vm.runInContext(`libraryMonsterDetail(ENEMIES.find(d=>d.id==='${id}'),{count:0},{}).floors`, libraryContext);
+  assert.equal(value,'9F・10F');
 }
 
 // Library: multi-floor monsters are grouped under their primary floor. Until identified,
