@@ -83,10 +83,10 @@ function libraryMonsterDetail(d,record,records){
  return {
   floors,
   race:`種族：${d.race}`,
+  summary:{heading:'識別と出現',fields:[
+   libraryGroupField('群れ',d.groupSize),['Lv',String(d.level)],['撃破数',`${record.count||0}体`]
+  ]},
   sections:[
-   {heading:'識別と出現',fields:[
-    libraryGroupField('群れ',d.groupSize),['Lv',String(d.level)],['撃破数',`${record.count||0}体`]
-   ]},
    {heading:'戦闘能力',fields:[
     libraryDiceField('HP',d.hp),libraryDiceField('物理ダメージ',d.attack),
     ['AC',String(d.ac)],['攻撃回数',`${d.swings}回`],['命中補正',String(d.hit)]
@@ -124,7 +124,7 @@ function libraryNormalize(text){return String(text).normalize('NFKC').toLowerCas
 function librarySearchText(entry){
  const card=[...entry.tags.map(t=>t.label),entry.subtext,...(entry.stats||[]).flat(),...entry.facts.flat()];
  const detail=entry.detail
-  ? [entry.detail.floors,entry.detail.race,...entry.detail.sections.flatMap(({heading,fields})=>[heading,...fields.flat()])]
+  ? [entry.detail.floors,entry.detail.race,...[entry.detail.summary,...entry.detail.sections].flatMap(({heading,fields})=>[heading,...fields.flat()])]
   : [];
  return libraryNormalize([entry.name,entry.mark,...card,...detail].filter(Boolean).join(' '));
 }
@@ -307,10 +307,25 @@ function libraryUI() {
     return el;
   }
 
+  function appendDetailFields(block, {heading, fields}) {
+    const list = document.createElement('dl');
+    list.className = 'library-detail-fields';
+    for (const [label, value, range] of fields) {
+      const cell = document.createElement('div');
+      const description = libraryElement('dd', value);
+      if (range) description.append(' ', libraryElement('small', range));
+      cell.append(libraryElement('dt', label), description);
+      list.append(cell);
+    }
+    block.append(libraryElement('h3', heading), list);
+  }
+
   function monsterDetail(entry) {
     const el = document.createElement('article');
     el.className = 'library-entry';
     el.setAttribute('data-status', entry.status);
+    const header = document.createElement('header');
+    header.className = 'library-detail-header';
     const title = document.createElement('div');
     title.className = 'library-title';
     const heading = libraryElement('h2', entry.mark ? `${entry.name} ${entry.mark}` : entry.name);
@@ -322,21 +337,16 @@ function libraryUI() {
       title.append(subtext);
     }
     if (entry.tags.length) title.append(monsterAbilities(entry.tags));
-    el.append(sprite(entry), title);
+    const summary = document.createElement('div');
+    summary.className = 'library-detail-summary';
+    appendDetailFields(summary, entry.detail.summary);
+    header.append(sprite(entry), title, summary);
+    el.append(header);
 
     for (const section of entry.detail.sections) {
       const block = document.createElement('section');
       block.className = 'library-detail-section';
-      block.append(libraryElement('h3', section.heading));
-      const list = document.createElement('dl');
-      for (const [label, value, range] of section.fields) {
-        const cell = document.createElement('div');
-        const description = libraryElement('dd', value);
-        if (range) description.append(' ', libraryElement('small', range));
-        cell.append(libraryElement('dt', label), description);
-        list.append(cell);
-      }
-      block.append(list);
+      appendDetailFields(block, section);
       el.append(block);
     }
     return el;

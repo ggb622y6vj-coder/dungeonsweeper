@@ -15,23 +15,37 @@ chrome_path = os.environ.get('CHROME_PATH') or next((p for p in (
 output = Path(os.environ.get('LIBRARY_DISPLAY_SCREENSHOT_DIR', '/tmp/120-library-display-browser'))
 output.mkdir(parents=True, exist_ok=True)
 
+FRAMELESS_CELL = r'''cell => {
+    const style = getComputedStyle(cell);
+    return ['Top', 'Right', 'Bottom', 'Left'].every(side => style['border' + side + 'Width'] === '0px') &&
+        style.backgroundColor === 'rgba(0, 0, 0, 0)' && style.backgroundImage === 'none';
+}'''
+
 MONSTER_DETAILS = r'''entry => {
-    const sections = [...entry.querySelectorAll('.library-detail-section')];
-    const lists = sections.flatMap(section => [...section.querySelectorAll('dl')]);
+    const isFrameless = ''' + FRAMELESS_CELL + r''';
+    const header = entry.querySelector('.library-detail-header');
+    const summary = header.querySelector('.library-detail-summary');
+    const sections = [...entry.querySelectorAll(':scope > .library-detail-section')];
+    const lists = [summary, ...sections].flatMap(block => [...block.querySelectorAll('dl')]);
     const cells = lists.flatMap(list => [...list.children]);
     const fields = Object.fromEntries(cells.map(cell => {
         const [label, value] = cell.children;
         return [label.textContent, [value.firstChild.textContent, value.querySelector('small')?.textContent || null]];
     }));
-    const title = entry.querySelector('.library-title');
+    const title = header.querySelector('.library-title');
     return {
         id: entry.querySelector('img').getAttribute('src').split('/').at(-1).replace(/\.png$/, ''),
         header: [...title.children].map(e => [e.tagName, e.classList.contains('library-monster-abilities')
             ? [...e.children].map(tag => tag.textContent) : e.textContent]),
         text: entry.innerText,
+        summary: summary.querySelector('h3').textContent,
+        summaryLabels: [...summary.querySelectorAll('dt')].map(label => label.textContent),
         sections: sections.map(section => section.querySelector('h3').textContent),
         threeColumns: lists.every(list => getComputedStyle(list).gridTemplateColumns.split(' ').length === 3),
-        overflow: cells.some(cell => [cell, ...cell.children].some(e => e.scrollWidth > e.clientWidth + 1)),
+        framedLabels: cells.filter(cell => !isFrameless(cell)).map(cell => cell.firstElementChild.textContent),
+        overflow: [entry.closest('#librarydetaildialog'), entry.parentElement, entry, header, summary,
+            ...sections, ...lists, ...cells.flatMap(cell => [cell, ...cell.children])]
+            .some(e => e.scrollWidth > e.clientWidth + 1),
         fields,
     };
 }'''
@@ -66,7 +80,7 @@ with sync_playwright() as p:
                 const tags = libraryMonsterAbilities(d).map(tag => tag.label);
                 if (tags.length) header.push(['DIV', tags]);
                 const partner = ENEMIES.find(p => p.id === d.partnerId);
-                return {id: d.id, floor: d.floors[0], stats, header,
+                return {id: d.id, floor: d.floors[0], stats, header, level: String(d.level),
                     diceFields: {HP: hp, 物理ダメージ: attack, 群れ: [group, range(min, max)], 金貨: dice(d.gold)},
                     partner: partner?.name || null,
                     partnerRate: `${Math.round(d.partnerRate * 100)}%`};
@@ -89,6 +103,12 @@ with sync_playwright() as p:
         }))''')
         assert stats == [d['stats'] for d in expected]
         assert rows.locator('small').count() == 0
+        stat_cells = rows.locator('.library-monster-stat')
+        assert stat_cells.count() == 3 * len(expected)
+        assert stat_cells.evaluate_all(f'cells => cells.every({FRAMELESS_CELL})'), width
+        value_sizes = stat_cells.locator('.library-monster-stat-value').evaluate_all(
+            'values => [...new Set(values.map(value => getComputedStyle(value).fontSize))]')
+        assert value_sizes == ['13px' if width == 1280 else '11px'], (width, value_sizes)
         assert rows.evaluate_all('''rows => rows.every(row => {
             const heading = row.parentElement.getBoundingClientRect();
             const name = row.previousElementSibling.getBoundingClientRect();
@@ -98,6 +118,7 @@ with sync_playwright() as p:
             return [...row.children].every(cell => Math.abs(cell.getBoundingClientRect().top - stats.top) <= 1 &&
                 cell.scrollWidth <= cell.clientWidth + 1);
         })'''), width
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), width
         page.screenshot(path=str(output / f'library-{width}.png'))
 
         cards.first.click()
@@ -108,10 +129,14 @@ with sync_playwright() as p:
             for field in ('id', 'header'):
                 assert entry[field] == monster[field], (width, entry, monster)
             assert monster['id'] not in entry['text'], (width, monster['id'], entry['text'])
-            assert entry['sections'] == ['識別と出現', '戦闘能力', '呪文', '随伴', '戦闘報酬']
+            assert entry['summary'] == '識別と出現', (width, entry)
+            assert entry['summaryLabels'] == ['群れ', 'Lv', '撃破数'], (width, entry)
+            assert entry['sections'] == ['戦闘能力', '呪文', '随伴', '戦闘報酬'], (width, entry)
             assert entry['threeColumns'] and not entry['overflow'], (width, entry)
+            assert not entry['framedLabels'], (width, entry['id'], entry['framedLabels'])
             fields = entry['fields']
             assert '不確定名' not in fields
+            assert fields['Lv'] == [monster['level'], None] and fields['撃破数'] == ['1体', None]
             for label, expected_value in monster['diceFields'].items():
                 assert fields[label] == expected_value, (monster['id'], label, fields[label], expected_value)
             assert fields['随伴率'] == [monster['partnerRate'], None]

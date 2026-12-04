@@ -14,7 +14,7 @@ chrome_path = os.environ.get('CHROME_PATH') or next((p for p in (
 ) if Path(p).exists()), None)
 output = Path(os.environ.get('LIBRARY_FIELDS_SCREENSHOT_DIR', '/tmp/library-fields-browser'))
 output.mkdir(parents=True, exist_ok=True)
-SECTIONS = ['識別と出現', '戦闘能力', '呪文', '随伴', '戦闘報酬']
+SECTIONS = ['戦闘能力', '呪文', '随伴', '戦闘報酬']
 # Spot checks straight from data/monsters.csv (HP, 物理ダメージ, 経験値, 出現階, 種族).
 CSV = {'rat': ('獣', '1F', '1d6+2', '1d5', '15'), 'evileye': ('魔獣', '8F', '6d8', '1d10', '3000'),
        'daidaraboti': ('人型', '9F・10F', '15d10', '5d9', '4500')}
@@ -67,6 +67,10 @@ with sync_playwright() as p:
             assert detail.locator('.library-detail-section h3').all_inner_texts() == SECTIONS
             assert detail.locator('.library-subtext').all_inner_texts() == [
                 e.locator('.library-subtext').inner_text(), floor, f'種族：{race}']
+            summary = detail.locator('.library-detail-header .library-detail-summary')
+            assert summary.locator('h3').inner_text() == '識別と出現'
+            assert summary.locator('dt').all_inner_texts() == ['群れ', 'Lv', '撃破数']
+            assert summary.locator('dd').last.inner_text() == {'rat': '3体', 'evileye': '1体', 'daidaraboti': '2体'}[key]
             assert key not in detail.inner_text()
             fields = dict(zip(detail.locator('dt').all_inner_texts(),
                               detail.locator('dd').evaluate_all('es=>es.map(e=>e.firstChild.textContent)')))
@@ -75,7 +79,6 @@ with sync_playwright() as p:
             assert stats.locator('.library-monster-stat-label').all_inner_texts() == ['HP', '集団数', '攻撃力']
             values = stats.locator('.library-monster-stat-value').evaluate_all('es=>es.map(e=>e.firstChild.textContent)')
             assert values[0] == hp and values[2] == dmg, values
-            assert fields['撃破数'] == {'rat': '3体', 'evileye': '1体', 'daidaraboti': '2体'}[key]
             if key == 'evileye':
                 assert tuple(fields[k] for k in ('使用率', '魔法使いLv', '僧侶Lv', '魔法使い抵抗', '僧侶抵抗')) == ('40%', '1', '0', '20%', '20%')
             if key == 'rat':

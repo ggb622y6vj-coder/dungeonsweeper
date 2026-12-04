@@ -56,6 +56,49 @@ def assert_stats_next_to_name(entry):
     assert abs(edges['statsRight'] - edges['headingRight']) <= 1, edges
 
 
+def assert_detail_sections(body, width):
+    layout = body.evaluate('''body => {
+        const entry = body.querySelector('.library-entry');
+        const bounds = body.getBoundingClientRect();
+        const header = entry.querySelector('.library-detail-header').getBoundingClientRect();
+        const sections = [...entry.querySelectorAll(':scope > .library-detail-section')];
+        return {
+            left: bounds.left + body.clientLeft,
+            right: bounds.left + body.clientLeft + body.clientWidth,
+            headerBottom: header.bottom,
+            fits: [body, entry, ...sections].every(e => e.scrollWidth <= e.clientWidth + 1),
+            sections: sections.map(section => ({
+                box: section.getBoundingClientRect().toJSON(),
+                heading: section.querySelector('h3').getBoundingClientRect().toJSON(),
+                fields: section.querySelector('dl').getBoundingClientRect().toJSON(),
+                rule: parseFloat(getComputedStyle(section).borderTopWidth),
+            })),
+        };
+    }''')
+    assert layout['fits'], (width, layout)
+    columns = 2 if width == 1280 else 1
+    sections = layout['sections']
+    assert len(sections) == 4, (width, sections)
+    previous_bottom = layout['headerBottom']
+    for start in range(0, len(sections), columns):
+        row = sections[start:start + columns]
+        assert abs(row[0]['box']['left'] - layout['left']) <= 1, (width, row)
+        assert abs(row[-1]['box']['right'] - layout['right']) <= 1, (width, row)
+        previous_right = layout['left']
+        for section in row:
+            box = section['box']
+            assert box['top'] >= previous_bottom - 1 and box['left'] >= previous_right - 1, (width, row)
+            assert abs(box['top'] - row[0]['box']['top']) <= 1, (width, row)
+            assert section['rule'] > 0, (width, section)
+            assert section['heading']['bottom'] <= section['fields']['top'] + 1, (width, section)
+            assert section['fields']['bottom'] <= box['bottom'] + 1, (width, section)
+            for content in (section['heading'], section['fields']):
+                assert abs(content['left'] - box['left']) <= 1, (width, section)
+                assert abs(content['right'] - box['right']) <= 1, (width, section)
+            previous_right = box['right']
+        previous_bottom = max(section['box']['bottom'] for section in row)
+
+
 with sync_playwright() as p:
     options = {'headless': True, 'args': ['--no-sandbox']}
     if CHROME:
@@ -166,10 +209,9 @@ with sync_playwright() as p:
         assert detail.locator('.library-subtext').all_inner_texts() == ['不定形', '1F', '種族：不定形']
         assert detail.locator('.library-title .library-monster-stats, .library-title .ailment-tag').count() == 0
         assert detail.locator('dd small').all_inner_texts() == ['2〜3', '4〜9', '1〜4', '1〜4']
-        rule = detail.locator('dl').first.bounding_box()
         body = detail.locator('#librarydetailbody')
         body_box = body.bounding_box()
-        assert abs(rule['width'] - body.evaluate('e => e.clientWidth')) <= 1, (rule, body_box)
+        assert_detail_sections(body, width)
         footer = detail.locator('#librarydetailfooter')
         assert footer.locator(':scope > *').evaluate_all('es => es.map(e => e.id)') == [
             'librarydetailprev', 'librarydetailposition', 'librarydetailnext']
@@ -201,6 +243,7 @@ with sync_playwright() as p:
         assert prev.is_enabled() and next_monster.is_disabled()
         assert detail.locator('.library-monster-abilities .ailment-tag').count() > 0
         assert_monster_title(detail, 'h2#librarydetailtitle')
+        assert_detail_sections(body, width)
         succubus_detail = detail.bounding_box()
         assert (succubus_detail['width'], succubus_detail['height']) == (slime_detail['width'], slime_detail['height'])
         if width <= 480:
