@@ -198,7 +198,8 @@ console.log('PASS library: complete catalog, floor order, labyrinth lord mark, o
   slime:{identified:true},wolf:{seen:true},evileye:{identified:true},kashadokuro:{identified:true},
   watcher:{identified:true},blob:{identified:true},rafflesia:{seen:true},reaper:{identified:true},labyrinthlord:{identified:true},
   poisonslime:{identified:true},poisongiant:{identified:true},highmage:{identified:true},minogate:{identified:true},
-  wight:{identified:true},daidaraboti:{identified:true},fleshgolem:{identified:true},scout:{identified:true},rat:{identified:true}
+  wight:{identified:true},daidaraboti:{identified:true},fleshgolem:{identified:true},scout:{identified:true},rat:{identified:true},
+  crawler:{identified:true},ettin:{identified:true},hellhound:{identified:true},minotaur:{identified:true}
  };
  var guardian=ENEMIES.find(d=>d.boss&&d.id!=='labyrinthlord');
  s.library.monsters[guardian.id]={identified:true};
@@ -232,7 +233,10 @@ console.log('PASS library: complete catalog, floor order, labyrinth lord mark, o
  const monsterHeading=children=>children[0].children[0].children[0];
  assert.equal(monsterHeading(title(g.run('guardian.id'))).textContent,g.run('guardian.name'));
  assert.equal(monsterHeading(title('labyrinthlord')).textContent,g.run("enemyDefinition('labyrinthlord').name"));
- for(const [id,name] of [['highmage','ハイメイジ'],['minogate','ミノタウロス'],['wight','ワイト']]){
+ for(const [id,name] of [
+  ['highmage','ハイメイジ'],['minogate','ミノタウロス'],['wight','ワイト'],['crawler','感電ムカデ'],
+  ['ettin','ドウニモコウニモ'],['hellhound','ヘルハウンド'],['minotaur','真紅のミノタウロス']
+ ]){
   assert.equal(monsterHeading(title(id)).textContent,name);
  }
  const tags=id=>{

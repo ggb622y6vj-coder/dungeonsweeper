@@ -10,7 +10,7 @@ assert.equal(g.run('monsterLevel(foe)'), 12);
 g.run('s.members[1].level=5');
 for (const [id, level, bonus] of [
   ['gas',4,0], ['akumaikire',8,1], ['bigspider',2,-1], ['venomspider',7,0],
-  ['ghoul',3,0], ['kinoko',2,-1], ['fungus',10,1],
+  ['ghoul',3,0], ['kinoko',2,-1], ['fungus',9,1], ['cathuman2',6,0],
 ]) {
   assert.equal(g.run(`monsterLevel({id:'${id}'})`), level, id);
   assert.equal(g.run(`levelHitBonus({id:'${id}'},1)`), bonus, id);
@@ -47,7 +47,7 @@ g.run(`monsterAction=()=>false;monsterOnHit=()=>{};log=()=>{};
     for(const roll of rolls){fixedRoll=roll;enemyTurn(s.members.map(()=>'fight'))}
     return landed/(rolls.length*enemyDefinition(id).swings);
   };`);
-const monsters = JSON.parse(g.run('JSON.stringify(ENEMIES.filter(d=>d.floor===6&&!d.boss&&d.level>=10&&d.level<=12).map(d=>({id:d.id,level:d.level})))'));
+const monsters = JSON.parse(g.run('JSON.stringify(ENEMIES.filter(d=>d.floor===6&&!d.boss&&d.level>=9&&d.level<=12).map(d=>({id:d.id,level:d.level})))'));
 assert.equal(monsters.length, 8, 'all eight ordinary 6F monsters in the tested level range');
 // A fixed-seed shuffle of balanced d20 samples gives exactly 5% per face,
 // avoiding sampling noise at the acceptance interval's 5-point boundary.

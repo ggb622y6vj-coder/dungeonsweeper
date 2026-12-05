@@ -2143,7 +2143,7 @@ const ENEMIES=[
     "mageResist": 0.0,
     "priestResist": 0.0,
     "swings": 1,
-    "rear": true,
+    "rear": false,
     "flee": 0.1,
     "summon": 0,
     "steal": 0,
@@ -2234,11 +2234,11 @@ const ENEMIES=[
       40
     ],
     "ac": 3,
-    "hit": 8,
+    "hit": 9,
     "attack": [
       3,
       8,
-      4
+      5
     ],
     "xp": 400.0,
     "groupSize": [
@@ -2254,7 +2254,7 @@ const ENEMIES=[
     "mageResist": 1.0,
     "priestResist": 0.15,
     "swings": 2,
-    "rear": false,
+    "rear": true,
     "flee": 0,
     "summon": 0,
     "steal": 0,
@@ -2581,7 +2581,7 @@ const ENEMIES=[
     "mageResist": 0.1,
     "priestResist": 0.1,
     "swings": 1,
-    "rear": true,
+    "rear": false,
     "flee": 0,
     "summon": 0,
     "steal": 0,
@@ -2768,7 +2768,7 @@ const ENEMIES=[
     "breath": null,
     "mageSpellLevel": 5,
     "priestSpellLevel": 0,
-    "spell": 0.35,
+    "spell": 0.5,
     "partnerId": "wight",
     "partnerRate": 1.0
   },
@@ -2972,8 +2972,8 @@ const ENEMIES=[
     ],
     "xp": 220.0,
     "groupSize": [
-      1,
-      2
+      2,
+      3
     ],
     "gold": [
       5,
@@ -3010,7 +3010,7 @@ const ENEMIES=[
     "floors": [
       6
     ],
-    "level": 10,
+    "level": 9,
     "hp": [
       5,
       8,
@@ -3291,7 +3291,7 @@ const ENEMIES=[
   },
   {
     "id": "minotaur",
-    "name": "牛頭の戦士",
+    "name": "真紅のミノタウロス",
     "unknown": "巨大な人影",
     "floor": 7,
     "floors": [
@@ -3304,11 +3304,11 @@ const ENEMIES=[
       16
     ],
     "ac": 2,
-    "hit": 10,
+    "hit": 11,
     "attack": [
       3,
       8,
-      4
+      10
     ],
     "xp": 330.0,
     "groupSize": [
@@ -3324,7 +3324,7 @@ const ENEMIES=[
     "mageResist": 0.2,
     "priestResist": 0.2,
     "swings": 2,
-    "rear": false,
+    "rear": true,
     "flee": 0,
     "summon": 0,
     "steal": 0,
@@ -3504,7 +3504,7 @@ const ENEMIES=[
   },
   {
     "id": "hellhound",
-    "name": "地獄の犬",
+    "name": "ヘルハウンド",
     "unknown": "燃える獣",
     "floor": 7,
     "floors": [
@@ -3570,7 +3570,7 @@ const ENEMIES=[
   },
   {
     "id": "crawler",
-    "name": "這い寄る大蟲",
+    "name": "感電ムカデ",
     "unknown": "巨大な虫",
     "floor": 7,
     "floors": [
@@ -3628,7 +3628,7 @@ const ENEMIES=[
   },
   {
     "id": "ettin",
-    "name": "双頭の巨人",
+    "name": "ドウニモコウニモ",
     "unknown": "異形の大男",
     "floor": 7,
     "floors": [
@@ -3638,7 +3638,7 @@ const ENEMIES=[
     "hp": [
       14,
       8,
-      30
+      50
     ],
     "ac": -1,
     "hit": 12,
@@ -3661,16 +3661,26 @@ const ENEMIES=[
     "mageResist": 0.3,
     "priestResist": 0.3,
     "swings": 2,
-    "rear": false,
+    "rear": true,
     "flee": 0,
     "summon": 0,
     "steal": 0,
     "drain": 0,
     "death": 0,
-    "statuses": [],
+    "statuses": [
+      {
+        "type": "fear",
+        "chance": 0.15
+      },
+      {
+        "type": "poison",
+        "chance": 0.1
+      }
+    ],
     "resistance": "なし",
     "boss": true,
     "icon": "♛",
+    "regen": 3,
     "summonCap": 4,
     "breath": null,
     "mageSpellLevel": 0,
@@ -3887,7 +3897,7 @@ const ENEMIES=[
     "mageResist": 0.2,
     "priestResist": 0.2,
     "swings": 1,
-    "rear": true,
+    "rear": false,
     "flee": 0,
     "summon": 0,
     "steal": 0,
@@ -4899,7 +4909,7 @@ const ENEMIES=[
     "mageResist": 0.3,
     "priestResist": 0.3,
     "swings": 1,
-    "rear": true,
+    "rear": false,
     "flee": 0,
     "summon": 0,
     "steal": 0,
@@ -5415,7 +5425,12 @@ const ENEMIES=[
     "steal": 0,
     "drain": 0,
     "death": 0,
-    "statuses": [],
+    "statuses": [
+      {
+        "type": "paralysis",
+        "chance": 0.08
+      }
+    ],
     "resistance": "なし",
     "boss": false,
     "icon": "✥",
@@ -5425,7 +5440,7 @@ const ENEMIES=[
     "priestSpellLevel": 0,
     "spell": 0.0,
     "partnerId": "dendenko",
-    "partnerRate": 0.7
+    "partnerRate": 0.5
   },
   {
     "id": "dynamotuboro",
@@ -5850,7 +5865,7 @@ const ENEMIES=[
       4,
       5
     ],
-    "level": 7,
+    "level": 6,
     "hp": [
       4,
       8,
@@ -5865,8 +5880,8 @@ const ENEMIES=[
     ],
     "xp": 50.0,
     "groupSize": [
-      3,
-      5
+      1,
+      3
     ],
     "gold": [
       5,
@@ -5958,7 +5973,7 @@ const ENEMIES=[
       4,
       5
     ],
-    "level": 8,
+    "level": 7,
     "hp": [
       5,
       8,
@@ -5974,7 +5989,7 @@ const ENEMIES=[
     "xp": 100.0,
     "groupSize": [
       1,
-      5
+      4
     ],
     "gold": [
       4,
@@ -6000,7 +6015,7 @@ const ENEMIES=[
     "mageSpellLevel": 0,
     "priestSpellLevel": 1,
     "spell": 0.5,
-    "partnerId": "poltergeist",
+    "partnerId": "kitousha3",
     "partnerRate": 0.6
   },
   {

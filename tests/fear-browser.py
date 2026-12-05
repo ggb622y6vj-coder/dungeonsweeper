@@ -81,7 +81,7 @@ with sync_playwright() as p:
             expected:displayVitals.ailments.map(a=>a.fear>0)
           })};
           const originalRandom=Math.random;
-          try {Math.random=()=>0;monsterHurt(0,4,s.commands,'地獄の犬');monsterOnHit(s.enemy.units[0],0);}
+          try {Math.random=()=>0;monsterHurt(0,4,s.commands,'ヘルハウンド');monsterOnHit(s.enemy.units[0],0);}
           finally {Math.random=originalRandom;}
           autoReorderParty('enemy-action');render();''')
         page.wait_for_function('!logBusy()')

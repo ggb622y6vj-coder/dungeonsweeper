@@ -17,7 +17,8 @@ function notionMonster(r){
   assert.equal(typeof r['随伴モンスターID'],'string',r['userDefined:ID']+' 随伴モンスターID');
   assert(Number.isInteger(r['随伴率']) && r['随伴率']>=0 && r['随伴率']<=100,r['userDefined:ID']+' 随伴率');
   const o={statuses:[],rear:false,flee:0,summon:0,steal:0,drain:0,death:0,regen:0,resist:[],breath:null,summonCap:null};
-  for(let part of unesc(r['特殊']).split(/\s+\/(?:\s+|$)/).map(x=>x.trim()).filter(Boolean)){
+  // A slash before 命中時 belongs to the status, even when entry separators have no spaces.
+  for(let part of unesc(r['特殊']).split(/\s*\/(?!\s*命中時)\s*/).map(x=>x.trim()).filter(Boolean)){
     let m;
     if((m=/^(毒|麻痺|石化|恐怖)\/命中時(\d+)%$/.exec(part)))o.statuses.push({type:STATUS[m[1]],chance:pct(m[2])});
     else if(part==='後衛攻撃可')o.rear=true;
@@ -32,9 +33,11 @@ function notionMonster(r){
     else diffs.push(`${r['userDefined:ID']}: unparsed 特殊 "${part}"`);
   }
   o.statuses.sort((a,b)=>a.type.localeCompare(b.type));o.resist.sort();
-  const g=r['群れ'].split(/[〜～]/).map(Number);
+  const group=r['群れ'];
+  const roll=/^(\d+)d\d+(?:\+\d+)?$/.test(group) ? dice(group) : null;
+  const bounds=roll ? [roll[0]+roll[2],roll[0]*roll[1]+roll[2]] : group.split(/[〜～]/).map(Number);
   return {id:r['userDefined:ID'],name:r['名前'],unknown:r['不確定名'],floors:JSON.parse(r['出現階']).map(f=>parseInt(f)).sort((a,b)=>a-b),level:r.Lv,hp:dice(r.HP),ac:r.AC,hit:r['命中補正'],
-    attack:dice(r['物理ダメージ']),xp:r['経験値'],groupSize:g.length===1?[g[0],g[0]]:g,gold:dice(r['金貨']),race:r['種族'],swings:r['攻撃回数'],partnerId:r['随伴モンスターID']||null,partnerRate:r['随伴率']/100,
+    attack:dice(r['物理ダメージ']),xp:r['経験値'],groupSize:bounds.length===1?[bounds[0],bounds[0]]:bounds,gold:dice(r['金貨']),race:r['種族'],swings:r['攻撃回数'],partnerId:r['随伴モンスターID']||null,partnerRate:r['随伴率']/100,
     mageResist:(r['魔法使い呪文抵抗']||0)/100,priestResist:(r['僧侶呪文抵抗']||0)/100,mageSpellLevel:r['魔法使い呪文Lv'],priestSpellLevel:r['僧侶呪文Lv'],spell:r['呪文使用率']/100,boss:/守護者/.test(r['備考']||''),...o};
 }
 function gameMonster(e){

@@ -71,6 +71,11 @@ check(4, ['virusbat', .59, .3], ['virusbat', 'armorant']);
 check(6, ['namakubi2', .999, .8], ['namakubi2', 'darkelf']);
 check(7, ['namakubi2', 'gasdragon', 'gasdragon', 'gasdragon'], ['namakubi2', 'gasdragon', 'gasdragon', 'gasdragon']);
 check(6, ['fungus', .49, 'stonegiant', .4], ['fungus', 'rafflesia', 'stonegiant']);
+check(4, ['poltergeist', .599999, .4], ['poltergeist', 'kitousha3']);
+check(4, ['poltergeist', .6], ['poltergeist']);
+check(5, ['poltergeist', 'wight', .5], ['poltergeist', 'wight']);
+check(2, ['dendenko', .499999, .5], ['dendenko', 'dendenko']);
+check(2, ['dendenko', .5], ['dendenko']);
 console.log('PASS partially overlapping partners on shared and unshared floors');
 
 const necromancer = enemies.find(d => d.id === 'necromancer');

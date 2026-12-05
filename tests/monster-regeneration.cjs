@@ -9,8 +9,8 @@ const read = expression => JSON.parse(g.run(`JSON.stringify(${expression})`));
 const regenerationLogs = () => read("logQueue.filter(entry=>entry.text.endsWith('の列はHPが回復した。')).map(entry=>entry.text)");
 
 assert.deepEqual(read('ENEMIES.filter(d=>d.regen).map(d=>[d.id,d.regen]).sort()'), [
-  ['blob', 1], ['daidaraboti', 2], ['fleshgolem', 3], ['ganyu', 3], ['greaterdemon', 3],
-  ['rafflesia', 1], ['warbear', 1], ['watcher', 1],
+  ['blob', 1], ['daidaraboti', 2], ['ettin', 3], ['fleshgolem', 3], ['ganyu', 3],
+  ['greaterdemon', 3], ['rafflesia', 1], ['warbear', 1], ['watcher', 1],
 ]);
 
 g.run(`
@@ -78,14 +78,16 @@ g.run(`
     unit('fleshgolem',1,3,5,{identified:true}),
     unit('ganyu',2,9,5,{identified:true}),
     unit('greaterdemon',3,4,5,{identified:true}),
+    unit('ettin',4,2,5,{identified:true}),
   ]};
   s.commands.fill('guard');
   attack();
 `);
-assert.deepEqual(read('s.enemy.units.map(e=>e.hp)'), [7, 8, 8, 8]);
+assert.deepEqual(read('s.enemy.units.map(e=>e.hp)'), [7, 8, 8, 8, 8]);
 assert.deepEqual(regenerationLogs(), [
   'ダイダラボチの列はHPが回復した。', '肉の巨像の列はHPが回復した。',
   '巌熊の列はHPが回復した。', 'グレーターデーモンの列はHPが回復した。',
+  'ドウニモコウニモの列はHPが回復した。',
 ]);
 
 console.log('PASS monster regeneration: completed turns, living units, HP cap, row log snapshots and escape outcomes');

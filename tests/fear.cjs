@@ -15,10 +15,13 @@ function party(jobs = [2,0,1,0,2,3]) {
   return g;
 }
 
-for (const [id,floor,chance] of [['wraith',6,.15],['hellhound',7,.15],['fiendhound',9,.15],['reaper',10,.20]]) {
+for (const [id,floor,chance,otherStatuses=[]] of [
+  ['wraith',6,.15],['hellhound',7,.15],['ettin',7,.15,[{type:'poison',chance:.10}]],
+  ['fiendhound',9,.15],['reaper',10,.20]
+]) {
   const g=party([0]);
   assert.equal(g.run(`enemyDefinition('${id}').floor`),floor);
-  assert.deepEqual(json(g,`enemyDefinition('${id}').statuses`),[{type:'fear',chance}]);
+  assert.deepEqual(json(g,`enemyDefinition('${id}').statuses`),[{type:'fear',chance},...otherStatuses]);
   assert.ok(g.run(`libraryMonsterAbilities(enemyDefinition('${id}')).some(({label,kind})=>label==='恐怖'&&kind==='fear')`));
   // Keep the real death/drain probabilities: restore the target before each hit.
   g.run(`var hits=0;log=()=>{};
@@ -32,7 +35,7 @@ for (const [id,floor,chance] of [['wraith',6,.15],['hellhound',7,.15],['fiendhou
 }
 {
   const g=party();
-  assert.equal(g.run("ENEMIES.filter(d=>d.statuses.some(a=>a.type==='fear')).length"),4);
+  assert.equal(g.run("ENEMIES.filter(d=>d.statuses.some(a=>a.type==='fear')).length"),5);
   assert.equal(g.run("MAGIC.some(x=>x.effect==='fear')"),false);
   for (const id of ['morlis','mamorlis']) {
     assert.equal(g.run(`magic('${id}').description`),id==='morlis'?'選択した列の敵のAC＋3。戦闘終了まで':'敵全体のAC＋3。戦闘終了まで');

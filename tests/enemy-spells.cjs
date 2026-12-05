@@ -38,7 +38,7 @@ const spells = (g, expression) => assert.deepEqual(read(g, 'ids()'), expression.
   const g = battle();
   const assigned = {
     mage:[1,0,50], stone:[1,0,50], shaman:[1,0,50], iron:[1,0,60], watcher:[5,0,30], evileye:[1,0,40],
-    sorcerer:[4,0,50], highmage:[5,0,90], necromancer:[5,0,35], darkelf:[5,0,50], vampire:[5,0,20], lesserdemon:[5,0,20],
+    sorcerer:[4,0,50], highmage:[5,0,90], necromancer:[5,0,50], darkelf:[5,0,50], vampire:[5,0,20], lesserdemon:[5,0,20],
     deathmage:[7,0,50], demongeneral:[7,0,30], vampirelord:[7,0,15],
     greaterdemon:[8,0,10], lich:[8,0,50], fallenangel:[8,0,15], archmage:[13,0,50], labyrinthlord:[13,0,35],
     ganyu:[8,0,40], darkpriest:[3,3,50], witch:[0,3,50], wraith:[4,0,50],
