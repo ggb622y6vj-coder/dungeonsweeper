@@ -1192,7 +1192,7 @@ function flee(){if(logBusy()||!s.enemy||s.done||s.enemy.boss||s.enemy.flagEffect
 magicUI();medicineUI();flagUI();partyUI();libraryUI();
 
 function coloredLog(text){
- const foes=[...ENEMIES.flatMap(e=>[e.name,e.unknown]),'毒スライム','ゴーストナイト','地獄の犬','オーク戦士','ゴヅメヅ'];
+ const foes=[...ENEMIES.flatMap(e=>[e.name,e.unknown]),'毒スライム','ゴーストナイト','オーク戦士','ゴヅメヅ'];
  const spells=MAGIC.map(x=>x.name);
  const itemNames=[...WEAPONS,...MEDICINES].map(x=>x.name);
  const plainPhrases=['麻痺・睡眠・沈黙・恐怖','沈黙が解けた'];

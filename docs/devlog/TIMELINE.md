@@ -205,3 +205,4 @@
 | 167 | 2026-12-04 | 図書館の一覧カードをダイス表記のみにし、特殊能力タグの色と詳細ヘッダーを変更。前後ボタンをフッターに移し、ローマ字IDを詳細表示と検索から除外 | b38b762 | [spec](specs/167-library-card-ranges-tag-colors-detail-header-footer.md) | [実施](reports/167.md) |
 | 168 | 2026-12-04 | 詳細の「識別と出現」をヘッダーへ移し、詳細と一覧のステータス枠を外し、一覧の数値文字を大きくする | 938c67b | [spec](specs/168-library-detail-header-no-frames-card-font.md) | [実施](reports/168.md) |
 | 169 | 2026-12-06 | Notion モンスターDBの差分を反映（改名4件、後衛攻撃の削除4体・追加2体、ドウニモコウニモへの特殊の新規設定ほか19体） | 5e37840 | [spec](specs/169-notion-monster-diff-2026-12-06.md) | [実施](reports/169.md) |
+| 170 | 2026-12-06 | ログ色付け用名前一覧から旧名「地獄の犬」の直書きを除去 | （統合時に記録） | [spec](specs/170-hellhound-literal-cleanup.md) | [実施](reports/170.md) |
