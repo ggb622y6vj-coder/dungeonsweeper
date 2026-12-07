@@ -1136,7 +1136,7 @@ function travelElevator(n){
  s.clearNotice=false;s.pendingStairs=false;s.pendingElevator=false;
  revealHeadlight();render();return true;
 }
-function travelFloor(next,fromTown=false){if(!Number.isInteger(next)||next<1||next>MAX_FLOOR)return false;let previous=s.floor;if(next>previous&&!(fromTown&&s.floors?.[next])&&(next!==previous+1||(!(s.relic||((s.guardiansDefeated||[]).includes(s.floor)&&s.floor<MAX_FLOOR)))||s.cells[s.boss].type!=='down'||s.pos!==s.boss)){log('次の階層へ進むには守護者を倒す必要がある。');render();return false;}const generated=enterFloor(next);setPlayerPosition(fromTown||next>previous||!s.relic?s.start:s.boss);if(!generated&&!fromTown&&next!==previous)log(`地下${next}階に到着した。`);s.clearNotice=false;if(s.pos===s.start)s.cells[s.pos].open=true;s.pendingStairs=false;revealHeadlight();render();}
+function travelFloor(next,fromTown=false){if(!Number.isInteger(next)||next<1||next>MAX_FLOOR)return false;let previous=s.floor;if(next>previous&&!(fromTown&&s.floors?.[next])&&(next!==previous+1||(!(s.relic||((s.guardiansDefeated||[]).includes(s.floor)&&s.floor<MAX_FLOOR)))||s.cells[s.boss].type!=='down'||s.pos!==s.boss)){log('次の階層へ進むには守護者を倒す必要がある。');render();return false;}const generated=enterFloor(next);setPlayerPosition(fromTown||next>previous||!s.relic?s.start:s.boss);if(!generated&&!fromTown&&next!==previous)log(`地下${next}階に到着した。`);s.clearNotice=false;s.cells[s.pos].open=true;s.pendingStairs=false;revealHeadlight();render();}
 
 function abandonChest(){if(logBusy()||s.enemy||!currentChest())return;delete s.cells[s.pos].chest;log('宝箱を放棄した。');render()}
 $('#chestabandon').onclick=abandonChest;

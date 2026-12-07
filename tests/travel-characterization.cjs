@@ -61,7 +61,7 @@ const ARRIVAL='迷宮に到着。守護者のいる部屋を探そう。';
  const ret=g.run('travelFloor(1)');
  assert.equal(ret,undefined);
  const {queue,renders,...rest}=J(g,SNAP);
- assert.deepEqual(rest,{floor:1,posKind:'boss',startOpen:true,bossOpen:false,bossType:'down',milwa:5,pBoss:false,pStairs:false,pElev:true,notice:false,relic:true,scan:5});
+ assert.deepEqual(rest,{floor:1,posKind:'boss',startOpen:true,bossOpen:true,bossType:'down',milwa:5,pBoss:false,pStairs:false,pElev:true,notice:false,relic:true,scan:5});
  assert.deepEqual(queue,['地下1階に到着した。']);
  assert.equal(renders,1,'saved path renders once');
  g.drain();

@@ -206,3 +206,4 @@
 | 168 | 2026-12-04 | 詳細の「識別と出現」をヘッダーへ移し、詳細と一覧のステータス枠を外し、一覧の数値文字を大きくする | 938c67b | [spec](specs/168-library-detail-header-no-frames-card-font.md) | [実施](reports/168.md) |
 | 169 | 2026-12-06 | Notion モンスターDBの差分を反映（改名4件、後衛攻撃の削除4体・追加2体、ドウニモコウニモへの特殊の新規設定ほか19体） | 5e37840 | [spec](specs/169-notion-monster-diff-2026-12-06.md) | [実施](reports/169.md) |
 | 170 | 2026-12-06 | ログ色付け用名前一覧から旧名「地獄の犬」の直書きを除去 | 9c6b1db | [spec](specs/170-hellhound-literal-cleanup.md) | [実施](reports/170.md) |
+| 171 | 2026-12-08 | 階段での到着マスを常に解放し、守護者撃破済みの階へ上ったときの降り階段マスにも適用 | 未コミット | [spec](specs/171-stairs-arrival-cell-open.md) | [実施](reports/171.md) |
