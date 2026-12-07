@@ -18,7 +18,7 @@
 
 ## テスト
 
-- tests/travel-characterization.cjs に、守護者撃破済みの階へ上り階段で着いたときに到着マス（降り階段マス）が解放されることの確認を追加する。既存の固定項目は変えない。
+- tests/travel-characterization.cjs には、この到着ケース（守護者撃破済みの保存済みの階へ travelFloor で上り、降り階段マスに着く）の固定項目が既にあり、現行の `bossOpen:false` が不具合そのものを固定している。この1件の期待値を `bossOpen:true` に更新することが、本指示書のテスト変更である。他の固定項目は変えない（Amendment 1で明記。初回の実装では仕様の「既存の固定項目は変えない」との文面と衝突するため、Codex が確認で止まった）。
 - node tests/game.cjs、python3 scripts/compile-monsters.py --check、sim セルフテスト（scripts/sim/selftest.cjs）を実行し、全件 PASS を確認する。合格のために期待値を緩めたりテストを削除したりしないこと。
 - ブラウザテストは Muse が実施する（報告書では未実施と明記する）。
 
