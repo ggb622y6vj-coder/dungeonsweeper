@@ -87,7 +87,8 @@ for(const [id,resist,expected] of [['mamahalito','炎半減',36],['madalto','氷
  g.run("castMagic(1,'malor',1)");g.drain();assert.equal(g.run('s.milwaSteps'),30,'same floor is not a floor change');
  g.run("s.relic=true;s.cells[s.boss].type='down';s.pos=s.boss;travelFloor(2)");
  assert.equal(g.run('s.floor'),2);assert.equal(g.run('s.milwaSteps'),30);
- g.drain();g.run("castMagic(1,'malor',1)");g.drain();
+ g.drain();g.run("s.logs=[];castMagic(1,'malor',1)");g.drain();
+ assert.deepEqual(J(g,'s.logs'),['地下1階の上り階段へ転移した。','sim1は転移を唱えた。']);
  assert.equal(g.run('s.floor'),1);assert.equal(g.run('s.milwaSteps'),30,'warp preserves light');
  g.run("s.elevatorFloors=[1,2];s.cells[s.pos].type='elevator'");
  assert.equal(g.run('travelElevator(2)'),true);assert.equal(g.run('s.milwaSteps'),30,'elevator preserves light');

@@ -94,21 +94,20 @@ assert.equal(re.run("$('#elevatorpick img').style.filter"),'url(#enemy-blue)');
 re.run("$('#elevatorcancel').onclick();s.pendingElevator=false;render()");assert.equal(re.run('s.pendingElevator'),false);
 // 6. Legacy save without elevatorFloors loads as [].
 const legacy=J(g,'rosterSaveState()');delete legacy.elevatorFloors;const old=game(JSON.stringify(legacy));old.run('render()');assert.deepEqual(J(old,'s.elevatorFloors'),[]);
-// 077: saved stairs (both directions) and elevator arrivals log exactly once.
-function arrival(g,code,floor,fresh=false){
+// 077/172: fresh and saved arrivals by stairs or elevator log exactly once.
+function arrival(g,code,floor){
  g.drain();g.run('s.logs=[]');g.run(code);g.drain();
- assert.equal(g.run(`s.logs.filter(t=>t==='地下${floor}階に到着した。').length`),fresh?0:1);
- assert.equal(g.run("s.logs.filter(t=>t==='迷宮に到着。守護者のいる部屋を探そう。').length"),fresh?1:0);
+ assert.deepEqual(J(g,'s.logs'),[`地下${floor}階に到着した。`]);
 }
 {const stairs=setup(177);
- arrival(stairs,"s.guardiansDefeated=[1];s.cells[s.boss].type='down';s.pos=s.boss;travelFloor(2)",2,true);
+ arrival(stairs,"s.guardiansDefeated=[1];s.cells[s.boss].type='down';s.pos=s.boss;travelFloor(2)",2);
  arrival(stairs,'travelFloor(1)',1);
  arrival(stairs,'s.pos=s.boss;travelFloor(2)',2);
  stairs.run('s.logs=[];travelFloor(3)');stairs.drain();
  assert.equal(stairs.run("s.logs.some(t=>/地下.*階に到着した。/.test(t))"),false,'failed stairs have no arrival');
 }
 {const lift=setup(178);lift.run('s.elevatorFloors=[1,3]');
- arrival(lift,'travelElevator(3)',3,true);
+ arrival(lift,'travelElevator(3)',3);
  arrival(lift,'travelElevator(1)',1);
  arrival(lift,'travelElevator(3)',3);
  lift.run('s.logs=[];travelElevator(3);travelElevator(2)');lift.drain();

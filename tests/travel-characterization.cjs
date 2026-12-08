@@ -28,7 +28,6 @@ const J=(g,c)=>JSON.parse(g.run(`JSON.stringify(${c})`));
 const SNAP=`(()=>{const c=s.cells;return {floor:s.floor,posKind:s.pos===s.start?'start':s.pos===s.boss?'boss':(c[s.pos].type||'plain'),startOpen:c[s.start].open,bossOpen:c[s.boss].open,bossType:c[s.boss].type,milwa:s.milwaSteps,pBoss:!!s.pendingBoss,pStairs:s.pendingStairs,pElev:s.pendingElevator,notice:s.clearNotice,relic:s.relic,scan:s.scan,queue:logQueue.map(x=>x.text),renders:renderCalls}})()`;
 // Wrap render() after all setup so `renders` counts only the travel under test.
 function wrap(g){g.run('var renderCalls=0;var _renderOrig=render;render=function(){renderCalls++;return _renderOrig()}')}
-const ARRIVAL='迷宮に到着。守護者のいる部屋を探そう。';
 
 // rememberFloor saves exactly this field set (a missing field breaks all 3 routes at once).
 {const g=setup(90);g.run('fresh(2);rememberFloor()');
@@ -47,7 +46,7 @@ const ARRIVAL='迷宮に到着。守護者のいる部屋を探そう。';
  assert.equal(renders,2,'fresh() render + travelFloor render');
  assert.ok(!queue.some(t=>t.includes('到着した')),'no saved-floor arrival log on a fresh floor');
  g.drain();
- assert.deepEqual(J(g,'s.logs'),[ARRIVAL],'fresh() reset the log history');}
+ assert.deepEqual(J(g,'s.logs'),['地下2階に到着した。'],'fresh() reset the log history');}
 
 // travelFloor up to a SAVED floor whose guardian is defeated: arrival is the boss cell,
 // the arrival log is queued, milwaSteps is preserved across the floor change (118), render runs once.
@@ -65,7 +64,7 @@ const ARRIVAL='迷宮に到着。守護者のいる部屋を探そう。';
  assert.deepEqual(queue,['地下1階に到着した。']);
  assert.equal(renders,1,'saved path renders once');
  g.drain();
- assert.deepEqual(J(g,'s.logs'),['地下1階に到着した。',ARRIVAL],'played-back logs are newest first');}
+ assert.deepEqual(J(g,'s.logs'),['地下1階に到着した。','地下2階に到着した。'],'played-back logs are newest first');}
 
 // travelFloor DOWN to a SAVED floor (the saved-floor stairs case also needs the
 // descending direction). Arrival is the start cell, a start cell left closed in
@@ -124,7 +123,7 @@ const ARRIVAL='迷宮に到着。守護者のいる部屋を探そう。';
  assert.deepEqual(rest,{floor:2,posKind:'elevator',startOpen:false,bossOpen:false,bossType:'boss',milwa:6,pBoss:false,pStairs:false,pElev:false,notice:false,relic:false,scan:5});
  assert.equal(renders,2,'fresh() render + travelElevator render');
  g.drain();
- assert.deepEqual(J(g,'s.logs'),[ARRIVAL]);}
+ assert.deepEqual(J(g,'s.logs'),['地下2階に到着した。']);}
 
 // travelElevator back to a SAVED floor: the saved board is restored exactly, so stairs
 // explored before leaving stay visible (087); arrival log queued; one render.
@@ -165,8 +164,8 @@ const ARRIVAL='迷宮に到着。守護者のいる部屋を探そう。';
  assert.deepEqual(J(g,'s.logs').slice(0,5).reverse(),snap.queue,'playback order matches the queue');}
 
 // Pitfall into a FRESH floor: fresh() would wipe the log queue, so descendPitfall restores
-// the pending entries (088 Amendment 1). No arrival log on a fresh floor; the preserved
-// logs replay above the fresh floor's arrival line.
+// the pending entries (088 Amendment 1). The arrival line starts in s.logs,
+// and the preserved logs replay above it.
 {const g=setup(107);
  g.run('fresh(3);s.milwaSteps=12;s.scan=2;s.floors={}');
  wrap(g);
@@ -178,14 +177,14 @@ const ARRIVAL='迷宮に到着。守護者のいる部屋を探そう。';
  assert.equal(snap.floor,4);assert.equal(snap.posKind,'plain');assert.equal(snap.milwa,12);assert.equal(snap.scan,2);
  assert.deepEqual(snap.queue.slice(0,3),['先行ログ','罠だ！','落とし穴の罠！ 一行は下の階へ落ちた。']);
  assert.match(snap.queue[3],/^警告：周囲に罠が\d+個。$/);
- assert.ok(!snap.queue.some(t=>t.includes('到着した')),'no arrival log on a fresh floor');
+ assert.ok(!snap.queue.some(t=>t.includes('到着した')),'the fresh floor arrival line is not queued');
  assert.equal(snap.renders,1,'the single render comes from fresh(); descendPitfall itself does not render');
  assert.equal(g.run('s.previousPos===s.pos'),true);
  assert.equal(g.run("(()=>{const c=s.cells[s.pos];return !c.type&&!c.trap&&!c.flag&&!c.chest&&c.open})()"),true,'lands on an opened plain cell');
  g.drain();
  const logs=J(g,'s.logs');
  assert.deepEqual(logs.slice(0,4),[snap.queue[3],snap.queue[2],snap.queue[1],snap.queue[0]],'preserved logs replay newest first');
- assert.equal(logs[4],ARRIVAL,'the fresh floor arrival line sits below the preserved logs');}
+ assert.equal(logs[4],'地下4階に到着した。','the fresh floor arrival line sits below the preserved logs');}
 
 // rememberFloor stores the values as they were at save time: mutating distinctive
 // state and travelling away must leave an exact copy of the departure floor behind.
