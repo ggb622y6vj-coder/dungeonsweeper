@@ -58,7 +58,6 @@ function reloadFloor(){
  if(s.start!==pos)s.cells[s.start].type='stairs';
  s.cells[s.boss].type=s.floor<MAX_FLOOR&&(s.guardiansDefeated||[]).includes(s.floor)?'down':'boss';
  const safe=floorTrapSafety(pos,s.boss,s.floor);safe.add(s.start);
- if(wrapsFloor()&&s.start!==pos)for(const i of around(s.start))safe.add(i);
  const pool=indices.filter(i=>!safe.has(i));
  const count=Math.min(Math.max(0,trapCount(s.floor,size())-(current.trap?1:0)),pool.length);
  for(let n=0;n<count;n++)s.cells[pool.splice(Math.random()*pool.length|0,1)[0]].trap=true;

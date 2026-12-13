@@ -85,9 +85,11 @@ console.log('PASS 173 wrapped traps, flags, headlight, saved floor, weapon snaps
       assert.deepEqual(read(g, '[s.start,s.boss,num(0),s.cells.filter(c=>c.trap).length]'), [0,boss,0,27], stage);
     }
   }
-  // Reload away from the stairs protects both the current cell and the new start.
+  // Away from the stairs, only the current cell gets a safe neighborhood.
   g.run('fresh(6); s.pos=6; s.cells[6].trap=false; Math.random=()=>.999; reloadFloor()');
-  assert.deepEqual(read(g, '[s.start,num(s.start),num(s.pos)]'), [143,0,0]);
+  assert.deepEqual(read(g, '[s.start,s.cells[s.start].trap,s.cells[s.boss].trap,s.cells[s.pos].trap,num(s.pos)]'),
+    [143,false,false,false,0]);
+  assert.deepEqual(read(g, 'around(s.start).filter(i=>s.cells[i].trap)'), [120,130,131,132,142]);
 }
 console.log('PASS 173 wrapped guardian exclusion and safe cells on fresh and reloaded 6F');
 
