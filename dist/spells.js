@@ -297,7 +297,7 @@ function magicUI(){
 }
 function calfoCaster(){return currentChest()?s.members.findIndex((m,i)=>!spellReason(i,magic('calfo'))):-1}
 function hasLight(){return !!s.light||s.milwaSteps>0}
-function diagonalSight(){if(!hasLight())return [];let dx=[0,1,0,-1][s.dir],dy=[-1,0,1,0][s.dir];return [-1,1].map(side=>{let x=s.pos%size()+dx-dy*side,y=(s.pos/size()|0)+dy+dx*side;return x<0||x>=size()||y<0||y>=size()?-1:y*size()+x})}
+function diagonalSight(){if(!hasLight())return [];let dx=[0,1,0,-1][s.dir],dy=[-1,0,1,0][s.dir];return [-1,1].map(side=>{let x=s.pos%size()+dx-dy*side,y=(s.pos/size()|0)+dy+dx*side;return cellIndex(x,y)})}
 function distantSight(hideSymbols=false){
  const cells=diagonalSight();
  if(!cells.some(i=>i>=0))return '';

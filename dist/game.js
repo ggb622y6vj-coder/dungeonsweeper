@@ -1,6 +1,35 @@
-const $=s=>document.querySelector(s);let s,mode='move',logQueue=[],logTimer=null;let inventoryMember=0,displayVitals=null,displayCombat=undefined,encounterNotice='';const logBusy=()=>logTimer!==null||logQueue.length>0;const size=()=>s?.size||8;const around=i=>Array.from({length:size()*size()},(_,j)=>j).filter(j=>j!==i&&Math.abs(j%size()-i%size())<=1&&Math.abs((j/size()|0)-(i/size()|0))<=1);const adjacent=(a,b)=>Math.abs(a%size()-b%size())+Math.abs((a/size()|0)-(b/size()|0))===1;function freshAilments(){return {poison:false,paralysis:0,sleep:0,silence:0,fear:0}}
+const $=s=>document.querySelector(s);let s,mode='move',logQueue=[],logTimer=null;let inventoryMember=0,displayVitals=null,displayCombat=undefined,encounterNotice='';const logBusy=()=>logTimer!==null||logQueue.length>0;const size=()=>s?.size||8;
+const wrapsFloor=()=>s.floor===6;
+function cellIndex(x,y){
+ const n=size();
+ if(wrapsFloor())return ((y+n)%n)*n+(x+n)%n;
+ return x<0||x>=n||y<0||y>=n?-1:y*n+x;
+}
+function around(i){
+ const n=size(),x=i%n,y=i/n|0,neighbors=[];
+ for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+  if(!dx&&!dy)continue;
+  const j=cellIndex(x+dx,y+dy);
+  if(j>=0)neighbors.push(j);
+ }
+ // Keep row-major order for escape fallback and random selection.
+ return wrapsFloor()?neighbors.sort((a,b)=>a-b):neighbors;
+}
+function axisDistance(a,b){
+ const d=Math.abs(a-b);
+ return wrapsFloor()?Math.min(d,size()-d):d;
+}
+function chebyshevDistance(a,b){
+ const n=size();
+ return Math.max(axisDistance(a%n,b%n),axisDistance(a/n|0,b/n|0));
+}
+function adjacent(a,b){
+ const n=size();
+ return axisDistance(a%n,b%n)+axisDistance(a/n|0,b/n|0)===1;
+}
+function freshAilments(){return {poison:false,paralysis:0,sleep:0,silence:0,fear:0}}
 function normalizeAilments(a){const fresh=freshAilments();if(a&&typeof a==='object')for(const key of Object.keys(fresh))if(a[key]===undefined)a[key]=fresh[key];return a&&typeof a==='object'?a:fresh}
-function fresh(floor=1,{settledPosition=true,initialLog='迷宮に到着。守護者のいる部屋を探そう。'}={}){let profile=s?{unknownEquipWarned:s.unknownEquipWarned,elevatorFloors:s.elevatorFloors||[],gold:s.gold,itemBox:s.itemBox,library:s.library,templeReport:s.templeReport,guardiansDefeated:s.guardiansDefeated||[],cleared:!!s.cleared,flagKind:s.flagKind,inventory:s.inventory,equipped:s.equipped,members:s.members,mp:s.mp,hp:s.hp,armor:s.armor,ailments:s.ailments,light:s.light,milwaSteps:s.milwaSteps||0,teppeki:!!s.teppeki,flagSight:!!s.flagSight,partyVersion:s.partyVersion,reserve:s.reserve,corpses:s.corpses,dumapicUses:s.dumapicUses,floodUses:s.floodUses,watchful:s.watchful}:null;clearTimeout(logTimer);logTimer=null;logQueue=[];displayVitals=null;displayCombat=undefined;encounterNotice='';if(s){s.floor=floor;s.size=Math.min(12,6+floor*2)}else s={floor,size:8};let start=Math.random()*(size()*size())|0;let candidates=Array.from({length:size()*size()},(_,i)=>i).filter(i=>Math.max(Math.abs(i%size()-start%size()),Math.abs((i/size()|0)-(start/size()|0)))>2);let boss=candidates[Math.random()*candidates.length|0];s={floor,size:Math.min(12,6+floor*2),area:'dungeon',itemBox:[],corpses:[],cleared:false,clearNotice:false,pendingStairs:false,dir:1,start,boss,pos:start,pendingBoss:null,hp:[32,24,26],scan:5,commands:['fight','fight','fight'],gold:0,relic:false,guardianKilledThisRun:false,enemy:null,done:false,logs:[initialLog],cells:Array.from({length:size()*size()},()=>({trap:false,open:false,flag:false,type:''}))};let safe=floorTrapSafety(start,boss,floor);let pool=s.cells.map((_,i)=>i).filter(i=>!safe.has(i)),count=Math.min(trapCount(floor,size()),pool.length);for(let n=0;n<count;n++){let k=Math.random()*pool.length|0;s.cells[pool.splice(k,1)[0]].trap=true}for(let i=0;i<size()*size();i++)if(i!==start&&i!==boss&&!s.cells[i].trap)s.cells[i].type='';s.cells[boss].type=(floor<MAX_FLOOR&&(s.guardiansDefeated||[]).includes(floor))?'down':'boss';if(floor<MAX_FLOOR&&(s.guardiansDefeated||[]).includes(floor))s.relic=true;s.cells[start].type='stairs';s.cells[start].open=true;if(profile)Object.assign(s,profile);else{for(const key of PARTY_FIELDS)s[key]=[];s.reserve=[];s.partyVersion=1;}ensureProfile();if(floor<MAX_FLOOR&&(s.guardiansDefeated||[]).includes(floor)){s.cells[s.boss].type='down';s.relic=true;}placeCorpses(safe);placeElevator();
+function fresh(floor=1,{settledPosition=true,initialLog='迷宮に到着。守護者のいる部屋を探そう。'}={}){let profile=s?{unknownEquipWarned:s.unknownEquipWarned,elevatorFloors:s.elevatorFloors||[],gold:s.gold,itemBox:s.itemBox,library:s.library,templeReport:s.templeReport,guardiansDefeated:s.guardiansDefeated||[],cleared:!!s.cleared,flagKind:s.flagKind,inventory:s.inventory,equipped:s.equipped,members:s.members,mp:s.mp,hp:s.hp,armor:s.armor,ailments:s.ailments,light:s.light,milwaSteps:s.milwaSteps||0,teppeki:!!s.teppeki,flagSight:!!s.flagSight,partyVersion:s.partyVersion,reserve:s.reserve,corpses:s.corpses,dumapicUses:s.dumapicUses,floodUses:s.floodUses,watchful:s.watchful}:null;clearTimeout(logTimer);logTimer=null;logQueue=[];displayVitals=null;displayCombat=undefined;encounterNotice='';if(s){s.floor=floor;s.size=Math.min(12,6+floor*2)}else s={floor,size:8};let start=Math.random()*(size()*size())|0;let candidates=Array.from({length:size()*size()},(_,i)=>i).filter(i=>chebyshevDistance(i,start)>2);let boss=candidates[Math.random()*candidates.length|0];s={floor,size:Math.min(12,6+floor*2),area:'dungeon',itemBox:[],corpses:[],cleared:false,clearNotice:false,pendingStairs:false,dir:1,start,boss,pos:start,pendingBoss:null,hp:[32,24,26],scan:5,commands:['fight','fight','fight'],gold:0,relic:false,guardianKilledThisRun:false,enemy:null,done:false,logs:[initialLog],cells:Array.from({length:size()*size()},()=>({trap:false,open:false,flag:false,type:''}))};let safe=floorTrapSafety(start,boss,floor);let pool=s.cells.map((_,i)=>i).filter(i=>!safe.has(i)),count=Math.min(trapCount(floor,size()),pool.length);for(let n=0;n<count;n++){let k=Math.random()*pool.length|0;s.cells[pool.splice(k,1)[0]].trap=true}for(let i=0;i<size()*size();i++)if(i!==start&&i!==boss&&!s.cells[i].trap)s.cells[i].type='';s.cells[boss].type=(floor<MAX_FLOOR&&(s.guardiansDefeated||[]).includes(floor))?'down':'boss';if(floor<MAX_FLOOR&&(s.guardiansDefeated||[]).includes(floor))s.relic=true;s.cells[start].type='stairs';s.cells[start].open=true;if(profile)Object.assign(s,profile);else{for(const key of PARTY_FIELDS)s[key]=[];s.reserve=[];s.partyVersion=1;}ensureProfile();if(floor<MAX_FLOOR&&(s.guardiansDefeated||[]).includes(floor)){s.cells[s.boss].type='down';s.relic=true;}placeCorpses(safe);placeElevator();
  if(floor===3){
   const spinCount=1+(Math.random()*4|0);
   const eligible=s.cells.filter(c=>c.trap===false&&!c.type);
@@ -24,11 +53,12 @@ function reloadFloor(){
  const pick=pool=>pool[Math.random()*pool.length|0];
  // Keep the current cell verbatim, including any special content.
  s.start=pos===s.start?pos:pick(indices.filter(i=>i!==pos));
- s.boss=pick(indices.filter(i=>i!==pos&&i!==s.start&&Math.max(Math.abs(i%size()-s.start%size()),Math.abs((i/size()|0)-(s.start/size()|0)))>2));
+ s.boss=pick(indices.filter(i=>i!==pos&&i!==s.start&&chebyshevDistance(i,s.start)>2));
  s.cells=indices.map(i=>i===pos?current:{trap:false,open:false,flag:false,type:''});
  if(s.start!==pos)s.cells[s.start].type='stairs';
  s.cells[s.boss].type=s.floor<MAX_FLOOR&&(s.guardiansDefeated||[]).includes(s.floor)?'down':'boss';
  const safe=floorTrapSafety(pos,s.boss,s.floor);safe.add(s.start);
+ if(wrapsFloor()&&s.start!==pos)for(const i of around(s.start))safe.add(i);
  const pool=indices.filter(i=>!safe.has(i));
  const count=Math.min(Math.max(0,trapCount(s.floor,size())-(current.trap?1:0)),pool.length);
  for(let n=0;n<count;n++)s.cells[pool.splice(Math.random()*pool.length|0,1)[0]].trap=true;
@@ -797,7 +827,7 @@ function openItemBox(){
 $('#itemboxopen').onclick=openItemBox;
 $('#itemboxclose').onclick=()=>$('#itemboxdialog').close();
 for(const tab of ITEM_BOX_TABS)$('#itemboxtab-'+tab).onclick=()=>{itemBoxTab=tab;renderItemBox();$('#itemboxbody').scrollTop=0};
-function target(turn=0){const d=((s.dir||0)+turn+4)%4;const dx=[0,1,0,-1][d],dy=[-1,0,1,0][d];const x=s.pos%size()+dx,y=(s.pos/size()|0)+dy;return x<0||x>=size()||y<0||y>=size()?-1:y*size()+x}
+function target(turn=0){const d=((s.dir||0)+turn+4)%4;const dx=[0,1,0,-1][d],dy=[-1,0,1,0][d];const x=s.pos%size()+dx,y=(s.pos/size()|0)+dy;return cellIndex(x,y)}
 function move(action){if(allyTargetPick||currentChest()||s.area!=='dungeon'||s.pendingStairs||s.pendingElevator||logBusy()||s.done||s.enemy||s.pendingBoss||s.pendingFountain)return;if(action==='left'||action==='right'){s.dir=(s.dir+(action==='left'?3:1))%4;render();return}let i=target(({back:2,strafeLeft:-1,strafeRight:1})[action]??0);if(i<0){log('外壁が行く手を塞いでいる。');render();return}mode='move';cell(i,action)}
 function flag(i){if(allyTargetPick||currentChest()||s.area!=='dungeon'||s.pendingStairs||s.pendingElevator||logBusy()||s.done||s.enemy||s.pendingBoss||s.pendingFountain||i<0)return;let c=s.cells[i];if(c.open){log('探索済みの部屋には旗を立てられない。');render();return}c.flag=c.flag?false:(s.flagKind||'power');render()}
 // Environment colors only; green preserves the existing view.

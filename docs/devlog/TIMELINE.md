@@ -208,3 +208,4 @@
 | 170 | 2026-12-06 | ログ色付け用名前一覧から旧名「地獄の犬」の直書きを除去 | 9c6b1db | [spec](specs/170-hellhound-literal-cleanup.md) | [実施](reports/170.md) |
 | 171 | 2026-12-08 | 階段での到着マスを常に解放し、守護者撃破済みの階へ上ったときの降り階段マスにも適用 | 08ab6da | [spec](specs/171-stairs-arrival-cell-open.md) | [実施](reports/171.md) |
 | 172 | 2026-12-08 | 階層移動で新規生成された階の初期ログを「地下N階に到着した。」に統一 | 88e1aab | [spec](specs/172-unify-floor-arrival-log.md) | [実施](reports/172.md) |
+| 173 | 2026-12-13 | 6Fの四辺を反対側につなぎ、移動・逃走・周囲8マス・視界・守護者配置・再抽選に回り込みを適用 | 未コミット | [spec](specs/173-floor6-wrap-around.md) | [実施](reports/173.md) |
