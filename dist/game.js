@@ -899,19 +899,34 @@ function scene(){
   ${combat?'':txt(320,378,String(num(s.pos)),36,'#ffdf9e')}${distantSight(!!combat)}${frames}${guardian}
  </svg>${shade}${sprites}${list}${notice}`;
 }
-function inMapBlindZone(x,y,n){
+function mapZoneRadius(){
+ if(s.floor!==6)return 3;
+ let total=0,unexplored=0;
+ for(const c of s.cells){
+  if(c.trap)continue;
+  total++;
+  if(!c.open)unexplored++;
+ }
+ const rate=unexplored/total;
+ if(rate>.9)return Infinity;
+ if(rate>.7)return 6;
+ if(rate>.5)return 4.5;
+ if(rate>.2)return 3;
+ return 0;
+}
+function inMapBlindZone(x,y,n,radius=3){
  const center=(n-1)/2;
  const dx=x-center,dy=y-center;
- return dx*dx+dy*dy<=9;
+ return dx*dx+dy*dy<=radius*radius;
 }
 function floor5ZoneAt(i){
  const quadrant=(i>=6*12?2:0)+(i%12>=6?1:0);
  return s.floorZones?.[quadrant]??null;
 }
-function isMapBlind(){
+function isMapBlind(radius=mapZoneRadius()){
  if(s.floor===5)return floor5ZoneAt(s.pos)==='blind';
  const n=size();
- return s.floor===3&&inMapBlindZone(s.pos%n,Math.floor(s.pos/n),n);
+ return (s.floor===3||s.floor===6)&&radius>0&&inMapBlindZone(s.pos%n,Math.floor(s.pos/n),n,radius);
 }
 function isAntimagicZone(){
  if(s.floor===5)return floor5ZoneAt(s.pos)==='anti';
@@ -930,14 +945,14 @@ function setPlayerPosition(pos){
  s.pos=pos;
  dispelAntimagicEffects();
 }
-function mapZoneFrame(i,n,frame){
+function mapZoneFrame(i,n,frame,radius){
  const x=i%n,y=Math.floor(i/n);
- if(!inMapBlindZone(x,y,n))return '';
+ if(!inMapBlindZone(x,y,n,radius))return '';
  let edges='';
- if(!inMapBlindZone(x,y-1,n))edges+=` ${frame}-top`;
- if(!inMapBlindZone(x+1,y,n))edges+=` ${frame}-right`;
- if(!inMapBlindZone(x,y+1,n))edges+=` ${frame}-bottom`;
- if(!inMapBlindZone(x-1,y,n))edges+=` ${frame}-left`;
+ if(!inMapBlindZone(x,y-1,n,radius))edges+=` ${frame}-top`;
+ if(!inMapBlindZone(x+1,y,n,radius))edges+=` ${frame}-right`;
+ if(!inMapBlindZone(x,y+1,n,radius))edges+=` ${frame}-bottom`;
+ if(!inMapBlindZone(x-1,y,n,radius))edges+=` ${frame}-left`;
  return edges?` ${frame}${edges}`:'';
 }
 function floor5ZoneFrame(i){
@@ -972,14 +987,15 @@ function render({settledPosition=true,logPrepended=false}={}){
  if(s.pendingFountain&&!fountainDialog.open)fountainDialog.showModal();
  if(!s.pendingFountain&&fountainDialog.open)fountainDialog.close();
  currentFloorTheme=s.area==='town'||s.floor===1?'green':s.floor<=3?'blue':s.floor<=5?'yellow':s.floor<=7?'orange':s.floor<=9?'red':'purple';$('body').setAttribute('data-floor-theme',currentFloorTheme);let focusedAllyTarget=document.activeElement?.dataset?.allyTarget;ensureProfile();renderElevatorDialogs();$('#clearresult').hidden=s.area!=='dungeon'||!s.clearNotice||s.done||logBusy()||!!visibleCombat();$('#cleartown').disabled=!idle();$('#clearchestnotice').hidden=!currentChest();$('#clearedmark').hidden=!s.cleared;$('#entrance').disabled=!s.members.length;$('#blacksmith').disabled=!s.members.length;renderFlags();$('#board').style.gridTemplateColumns=`repeat(${size()},1fr)`;$('.maplocation').textContent=`地下${s.floor}階`;$('#maptitle').textContent=`地図（地下${s.floor}階）`;let shownHP=displayVitals?.hp||s.hp,shownMP=displayVitals?.mp||s.mp;s.dir??=1;s.commands??=['fight','fight','fight'];save();renderTownScreen();$('#dungeon').hidden=s.area==='town';$('#backtown').hidden=s.area==='town'||!s.done;$('#backtown').disabled=logBusy();if(escapeMapHold&&!logBusy())escapeMapHold=false;const mapCombat=!!visibleCombat()||escapeMapHold;if(mapCombat&&$('#mapdialog').open)$('#mapdialog').close();$('#maptoggle').hidden=s.area!=='dungeon'||mapCombat;if($('#statsdialog').open)renderStats();$('#status').textContent=`金貨 ${s.gold} G${s.relic&&s.guardianKilledThisRun?' / 秘宝 ✦':''}`;$('#party').innerHTML=(displayVitals?.members||s.members).map((m,i)=>{let n=m.name||CLASSES[m.job??i].name;return `<div class="card"><b>${n} <small>Lv.${shownMember(i).level}</small>${ailmentTags(i)}${(displayVitals?displayVitals.hiddenIds:s.enemy?.hiddenIds)?.includes(m.id)?'<span class="ailment-tag">潜伏</span>':''}</b><div class="hpbar ${shownHP[i]<=shownMember(i).maxHP/6?'low':''}" role="progressbar" aria-label="${n}のHP" aria-valuemin="0" aria-valuemax="${shownMember(i).maxHP}" aria-valuenow="${shownHP[i]}"><div class="hpfill" style="width:${shownHP[i]/shownMember(i).maxHP*100}%"></div><span class="hpvalue">${shownHP[i]}/${shownMember(i).maxHP}</span></div><div class="mpbar" role="progressbar" aria-label="${n}のMP" aria-valuemin="0" aria-valuemax="${shownMember(i).maxMP||1}" aria-valuenow="${shownMP[i]}"><div style="width:${shownMember(i).maxMP?shownMP[i]/shownMember(i).maxMP*100:0}%"></div><span>${shownMP[i]}/${shownMember(i).maxMP}</span></div></div>`}).join('');
- const mapBlind=isMapBlind();
+ const radius=mapZoneRadius();
+ const mapBlind=isMapBlind(radius);
  syncMapBlindNotice(mapBlind);
  const lit=hasLight();
- const frameClass=lit?({3:'zoneframe',4:'antiframe'})[s.floor]:undefined;
+ const frameClass=lit&&radius>0&&Number.isFinite(radius)?({3:'zoneframe',4:'antiframe',6:'zoneframe'})[s.floor]:undefined;
  const boardSize=size();
  const corpseCells=new Set(s.corpses.filter(c=>c.floor===s.floor).map(c=>c.cell));
  $('#board').innerHTML=s.cells.map((c,i)=>{
-  const frame=lit&&s.floor===5?floor5ZoneFrame(i):frameClass?mapZoneFrame(i,boardSize,frameClass):'';
+  const frame=lit&&s.floor===5?floor5ZoneFrame(i):frameClass?mapZoneFrame(i,boardSize,frameClass,radius):'';
   return mapBlind
   ? `<button class="cell blind${frame}" data-i="${i}" aria-label="地図のマス"></button>`
   : `<button class="cell ${c.open?'open':''} ${s.pos===i?'here':''} ${[target(),target(-1),target(1),...diagonalSight()].includes(i)?'in-view':''} ${c.open&&c.type==='boss'?'boss-cell':''}${frame}" data-i="${i}"  aria-label="${(i/size()|0)+1}行${i%size()+1}列 ${s.pos===i?'現在地 ':''}${corpseCells.has(i)?'遺体 ':''}${c.open&&c.type==='elevator'?'昇降機 ':''}${c.open?'周囲の罠'+num(i):c.flag?FLAG_NAMES[placedFlag(c)]:'未探索'}${s.flagSight&&s.pos===i?'、周囲の旗'+flagSightCount()+'本':''}">${s.pos===i?`<svg class="direction-marker" viewBox="0 0 40 40" aria-hidden="true"><polygon points="20,3 34,35 6,35" transform="rotate(${s.dir*90} 20 20)" fill="#d7b881" fill-opacity=".12" stroke="#d7b881" stroke-width="1.5" stroke-linejoin="round"/></svg>`:''}<span class="cell-number" style="${c.flag?'color:'+FLAG_COLORS[placedFlag(c)]:''}">${corpseCells.has(i)?'🦴':s.pos===i?num(i):c.open?(c.type==='elevator'?'E':c.type==='boss'?'☠':c.chest&&!c.chest.opened?'▣':c.type==='down'?'⇩':c.type==='stairs'?'⇧':c.spent?'×':num(i)):c.flag?'⚑':c.safe?'✓':''}</span>${s.flagSight&&s.pos===i?`<span class="flag-sight-count">${flagSightCount()}</span>`:''}</button>`;
