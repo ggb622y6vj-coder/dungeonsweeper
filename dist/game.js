@@ -29,7 +29,47 @@ function adjacent(a,b){
 }
 function freshAilments(){return {poison:false,paralysis:0,sleep:0,silence:0,fear:0}}
 function normalizeAilments(a){const fresh=freshAilments();if(a&&typeof a==='object')for(const key of Object.keys(fresh))if(a[key]===undefined)a[key]=fresh[key];return a&&typeof a==='object'?a:fresh}
-function fresh(floor=1,{settledPosition=true,initialLog='迷宮に到着。守護者のいる部屋を探そう。'}={}){let profile=s?{unknownEquipWarned:s.unknownEquipWarned,elevatorFloors:s.elevatorFloors||[],gold:s.gold,itemBox:s.itemBox,library:s.library,templeReport:s.templeReport,guardiansDefeated:s.guardiansDefeated||[],cleared:!!s.cleared,flagKind:s.flagKind,inventory:s.inventory,equipped:s.equipped,members:s.members,mp:s.mp,hp:s.hp,armor:s.armor,ailments:s.ailments,light:s.light,milwaSteps:s.milwaSteps||0,teppeki:!!s.teppeki,flagSight:!!s.flagSight,partyVersion:s.partyVersion,reserve:s.reserve,corpses:s.corpses,dumapicUses:s.dumapicUses,floodUses:s.floodUses,watchful:s.watchful}:null;clearTimeout(logTimer);logTimer=null;logQueue=[];displayVitals=null;displayCombat=undefined;encounterNotice='';if(s){s.floor=floor;s.size=Math.min(12,6+floor*2)}else s={floor,size:8};let start=Math.random()*(size()*size())|0;let candidates=Array.from({length:size()*size()},(_,i)=>i).filter(i=>chebyshevDistance(i,start)>2);let boss=candidates[Math.random()*candidates.length|0];s={floor,size:Math.min(12,6+floor*2),area:'dungeon',itemBox:[],corpses:[],cleared:false,clearNotice:false,pendingStairs:false,dir:1,start,boss,pos:start,pendingBoss:null,hp:[32,24,26],scan:5,commands:['fight','fight','fight'],gold:0,relic:false,guardianKilledThisRun:false,enemy:null,done:false,logs:[initialLog],cells:Array.from({length:size()*size()},()=>({trap:false,open:false,flag:false,type:''}))};let safe=floorTrapSafety(start,boss,floor);let pool=s.cells.map((_,i)=>i).filter(i=>!safe.has(i)),count=Math.min(trapCount(floor,size()),pool.length);for(let n=0;n<count;n++){let k=Math.random()*pool.length|0;s.cells[pool.splice(k,1)[0]].trap=true}for(let i=0;i<size()*size();i++)if(i!==start&&i!==boss&&!s.cells[i].trap)s.cells[i].type='';s.cells[boss].type=(floor<MAX_FLOOR&&(s.guardiansDefeated||[]).includes(floor))?'down':'boss';if(floor<MAX_FLOOR&&(s.guardiansDefeated||[]).includes(floor))s.relic=true;s.cells[start].type='stairs';s.cells[start].open=true;if(profile)Object.assign(s,profile);else{for(const key of PARTY_FIELDS)s[key]=[];s.reserve=[];s.partyVersion=1;}ensureProfile();if(floor<MAX_FLOOR&&(s.guardiansDefeated||[]).includes(floor)){s.cells[s.boss].type='down';s.relic=true;}placeCorpses(safe);placeElevator();
+function isWall(c){return c?.type==='wall'}
+function explorable(c){return !c.trap&&!isWall(c)}
+function floorLandmarks(indices,keep=-1){
+ const pick=pool=>pool[Math.random()*pool.length|0];
+ const keepStart=keep>=0&&keep===s.start;
+ if(s.floor===6){
+  const boss=cellIndex(6,6);
+  const start=keepStart?keep:pick(indices.filter(i=>i!==keep&&chebyshevDistance(i,boss)>2));
+  return {start,boss};
+ }
+ const start=keepStart?keep:pick(indices.filter(i=>i!==keep));
+ const boss=pick(indices.filter(i=>i!==keep&&chebyshevDistance(i,start)>2));
+ return {start,boss};
+}
+function placeFloor6Room(safe){
+ const openings=[cellIndex(6,4),cellIndex(6,8),cellIndex(4,6),cellIndex(8,6)];
+ const door=openings[Math.random()*openings.length|0];
+ for(let y=4;y<=8;y++)for(let x=4;x<=8;x++){
+  const i=cellIndex(x,y);
+  safe.add(i);
+  // A reroll may leave the party in the old doorway.
+  if(i!==door&&i!==s.pos&&chebyshevDistance(i,s.boss)===2)s.cells[i].type='wall';
+ }
+}
+function fresh(floor=1,{settledPosition=true,initialLog='迷宮に到着。守護者のいる部屋を探そう。'}={}){let profile=s?{unknownEquipWarned:s.unknownEquipWarned,elevatorFloors:s.elevatorFloors||[],gold:s.gold,itemBox:s.itemBox,library:s.library,templeReport:s.templeReport,guardiansDefeated:s.guardiansDefeated||[],cleared:!!s.cleared,flagKind:s.flagKind,inventory:s.inventory,equipped:s.equipped,members:s.members,mp:s.mp,hp:s.hp,armor:s.armor,ailments:s.ailments,light:s.light,milwaSteps:s.milwaSteps||0,teppeki:!!s.teppeki,flagSight:!!s.flagSight,partyVersion:s.partyVersion,reserve:s.reserve,corpses:s.corpses,dumapicUses:s.dumapicUses,floodUses:s.floodUses,watchful:s.watchful}:null;clearTimeout(logTimer);logTimer=null;logQueue=[];displayVitals=null;displayCombat=undefined;encounterNotice='';
+ s??={};
+ s.floor=floor;
+ s.size=Math.min(12,6+floor*2);
+ const indices=Array.from({length:size()*size()},(_,i)=>i);
+ const {start,boss}=floorLandmarks(indices);
+ s={floor,size:size(),area:'dungeon',itemBox:[],corpses:[],cleared:false,clearNotice:false,pendingStairs:false,dir:1,start,boss,pos:start,pendingBoss:null,hp:[32,24,26],scan:5,commands:['fight','fight','fight'],gold:0,relic:false,guardianKilledThisRun:false,enemy:null,done:false,logs:[initialLog],cells:Array.from({length:size()*size()},()=>({trap:false,open:false,flag:false,type:''}))};
+ const safe=placeFloorTraps(indices);
+ s.cells[boss].type='boss';
+ s.cells[start].type='stairs';
+ s.cells[start].open=true;
+ if(profile)Object.assign(s,profile);
+ else{for(const key of PARTY_FIELDS)s[key]=[];s.reserve=[];s.partyVersion=1}
+ ensureProfile();
+ if(floor<MAX_FLOOR&&(s.guardiansDefeated||[]).includes(floor)){s.cells[boss].type='down';s.relic=true}
+ placeCorpses(safe);
+ placeElevator();
  if(floor===3){
   const spinCount=1+(Math.random()*4|0);
   const eligible=s.cells.filter(c=>c.trap===false&&!c.type);
@@ -48,40 +88,45 @@ function floorTrapSafety(origin,boss,floor){
  if(floor===1)while(p!==boss){let choices=[];if(p%size()!==boss%size())choices.push(p+(p%size()<boss%size()?1:-1));if((p/size()|0)!==(boss/size()|0))choices.push(p+(p<boss?size():-size()));p=choices[Math.random()*choices.length|0];safe.add(p)}
  return safe;
 }
+function placeFloorTraps(indices){
+ const safe=floorTrapSafety(s.pos,s.boss,s.floor);
+ safe.add(s.start);
+ if(s.floor===6)placeFloor6Room(safe);
+ const pool=indices.filter(i=>!safe.has(i));
+ const count=Math.min(trapCount(s.floor,size())-(s.cells[s.pos].trap?1:0),pool.length);
+ for(let n=0;n<count;n++)s.cells[pool.splice(Math.random()*pool.length|0,1)[0]].trap=true;
+ return safe;
+}
 function reloadFloor(){
  const pos=s.pos,current=s.cells[pos],indices=s.cells.map((_,i)=>i);
- const pick=pool=>pool[Math.random()*pool.length|0];
- // Keep the current cell verbatim, including any special content.
- s.start=pos===s.start?pos:pick(indices.filter(i=>i!==pos));
- s.boss=pick(indices.filter(i=>i!==pos&&i!==s.start&&chebyshevDistance(i,s.start)>2));
+ Object.assign(s,floorLandmarks(indices,pos));
  s.cells=indices.map(i=>i===pos?current:{trap:false,open:false,flag:false,type:''});
  if(s.start!==pos)s.cells[s.start].type='stairs';
  s.cells[s.boss].type=s.floor<MAX_FLOOR&&(s.guardiansDefeated||[]).includes(s.floor)?'down':'boss';
- const safe=floorTrapSafety(pos,s.boss,s.floor);safe.add(s.start);
- const pool=indices.filter(i=>!safe.has(i));
- const count=Math.min(Math.max(0,trapCount(s.floor,size())-(current.trap?1:0)),pool.length);
- for(let n=0;n<count;n++)s.cells[pool.splice(Math.random()*pool.length|0,1)[0]].trap=true;
+ placeFloorTraps(indices);
  // Move bodies rather than traps, preserving the trap count and current cell.
- const normal=indices.filter(i=>!s.cells[i].trap&&s.cells[i].type===''&&!s.cells[i].chest);
- const distance=(a,b)=>Math.abs(a%size()-b%size())+Math.abs((a/size()|0)-(b/size()|0));
- for(const corpse of s.corpses.filter(c=>c.floor===s.floor))if(!normal.includes(corpse.cell)){
-  corpse.cell=normal.reduce((best,i)=>distance(i,corpse.cell)<distance(best,corpse.cell)?i:best);
+ for(const corpse of s.corpses.filter(c=>c.floor===s.floor)){
+  corpse.cell=nearestNormalCell(corpse.cell);
  }
  if(current.type!=='elevator')placeElevator();
  log('現在地を残して、この階を再抽選した。');
 }
+function nearestNormalCell(origin,allowTrap=false){
+ const eligible=c=>c?.type===''&&!c.chest&&(allowTrap||!c.trap);
+ if(eligible(s.cells[origin]))return origin;
+ const normal=s.cells.flatMap((c,i)=>eligible(c)?[i]:[]);
+ const distance=i=>Math.abs(i%size()-origin%size())+Math.abs((i/size()|0)-(origin/size()|0));
+ return normal.reduce((best,i)=>distance(i)<distance(best)?i:best);
+}
 // Keep corpse locations across regenerated floors; protect the generated safe area (and the trap-free route on 1F).
 function placeCorpses(safe){
  const corpses=s.corpses.filter(c=>c.floor===s.floor);
- const distance=(a,b)=>Math.abs(a%size()-b%size())+Math.abs((a/size()|0)-(b/size()|0));
  for(const corpse of corpses){
-  if(corpse.cell===s.start||corpse.cell===s.boss){
-   const normal=s.cells.map((c,i)=>c.type===''?i:-1).filter(i=>i>=0);
-   corpse.cell=normal.reduce((best,i)=>distance(i,corpse.cell)<distance(best,corpse.cell)?i:best);
-  }
+  if(isWall(s.cells[corpse.cell]))corpse.cell=nearestNormalCell(corpse.cell);
+  else if(corpse.cell===s.start||corpse.cell===s.boss)corpse.cell=nearestNormalCell(corpse.cell,true);
  }
  const occupied=new Set(corpses.map(c=>c.cell));let displaced=0;
- for(const i of occupied){if(s.cells[i].trap)displaced++;s.cells[i].trap=false;s.cells[i].type=''}
+ for(const i of occupied){if(s.cells[i].trap)displaced++;s.cells[i].trap=false}
  const pool=s.cells.flatMap((c,i)=>!c.trap&&c.type===''&&!safe.has(i)&&!occupied.has(i)?[i]:[]);
  for(let n=0;n<displaced&&pool.length;n++)s.cells[pool.splice(Math.random()*pool.length|0,1)[0]].trap=true;
 }
@@ -134,13 +179,23 @@ function advanceEnemyGroups(){
 function encounterRate(i,wasOpen,action='forward'){return (wasOpen ? .095+num(i)*.005 : .16)+(['strafeLeft','strafeRight'].includes(action) ? .01 : 0)}
 function rollInitiative(action='forward',boss=false){if(boss)return 'normal';let r=Math.random(),enemyChance=action==='back' ? .12 : .10;if(r<enemyChance)return s.watchful?'normal':'enemy';return r<enemyChance+.10?'party':'normal'}
 function encounter(i,unexplored=false,action='forward'){let boss=s.cells[i].type==='boss',formation=monsterFormation(boss),units=[];for(let [row,id] of formation.entries()){let [min,max]=enemyDefinition(id).groupSize,n=min+(Math.random()*(max-min+1)|0);for(let j=0;j<n;j++)units.push({...makeEnemy(id,units.length),row})}resetCommandEntry();s.attackRows=s.members.map(()=>0);s.dispelRows=s.members.map(()=>null);s.enemy={dataVersion:1,flagEffect:flagEffect(),weaponEffects:snapshotWeaponEffects(i),boss,chestBattle:unexplored,lootMonsterId:formation[0],lootGold:0,units,target:0,escapeTo:s.previousPos??s.start,initiative:rollInitiative(action,boss)};initEnemySpellState();recordLibraryEncounter(s.enemy);identifyEnemies();let message={normal:'敵が現れた！',enemy:'敵の奇襲！',party:'敵はまだ気づいていない！'}[s.enemy.initiative];log(message,{encounter:true});if(s.enemy.flagEffect.bad)log('誤った旗がパーティーを惑わせた！');if(s.enemy.initiative==='enemy'){s.enemy.initiative='normal';enemyTurn(s.members.map(()=>'fight'))}}
-function answerBoss(yes){if(logBusy()||!s.pendingBoss)return;let pending=s.pendingBoss;s.pendingBoss=null;if(yes)encounter(s.pos);else{setPlayerPosition(pending.previous);log('戦闘を避け、一つ前の部屋へ戻った。')}render()}
+// A legacy up staircase can share the center with the new guardian after a reroll.
+// Keep the way back available after declining the fight or the descent.
+function sharedStairs(){return s.floor===6&&s.pos===s.start&&s.pos===s.boss}
+function offerAscent(){s.pendingStairs=true;log(s.floor===1?'町に移動しますか？':`地下${s.floor-1}階に移動しますか？`)}
+function answerBoss(yes){if(logBusy()||!s.pendingBoss)return;let pending=s.pendingBoss;s.pendingBoss=null;if(yes)encounter(s.pos);else if(sharedStairs())offerAscent();else{setPlayerPosition(pending.previous);log('戦闘を避け、一つ前の部屋へ戻った。')}render()}
 function snapshotVitals(){return {hiddenIds:(s.enemy?.hiddenIds||[]).slice(),hp:s.hp.slice(),mp:s.mp.slice(),ailments:structuredClone(s.ailments),members:structuredClone(s.members),ac:s.members.map((_,i)=>effectiveAC(i))}}
 function log(t,options={}){const combat=options.combat??s.enemy;if(displayCombat===undefined)displayCombat=structuredClone(combat);if(!displayVitals)displayVitals=snapshotVitals();logQueue.push({enemy:structuredClone(combat),text:t,encounter:!!options.encounter,trap:!!options.trap,...snapshotVitals()});if(logTimer===null)logTimer=setTimeout(pumpLog,0)}function pumpLog(){encounterNotice='';if(!logQueue.length){logTimer=null;displayVitals=null;displayCombat=undefined;if(s.defeatPending){finishDefeat();return}render();return}let entry=logQueue.shift();if(entry.encounter)encounterNotice=entry.text;if(entry.trap)encounterNotice='！';displayCombat=entry.enemy;displayVitals={hiddenIds:entry.hiddenIds,hp:entry.hp,mp:entry.mp,ailments:entry.ailments,members:entry.members,ac:entry.ac};s.logs.unshift(entry.text);s.logs=s.logs.slice(0,30);logTimer=setTimeout(pumpLog,entry.encounter||entry.trap?500:300);render({logPrepended:true});$('#log').scrollTop=0}
 function flagSightCount(){return around(s.pos).filter(j=>!!s.cells[j].flag).length}
-function num(i){return around(i).filter(j=>s.cells[j].trap).length}function save(){try{if(typeof recordLibrarySpells==='function')recordLibrarySpells();localStorage.setItem('ash-v1',JSON.stringify(rosterSaveState()))}catch{}}function markDeaths(){s.members.forEach((m,i)=>{if(s.hp[i]<=0&&m.status==='ok'){leaveHiding(i);m.status='dead'}})}
+function num(i){return around(i).filter(j=>s.cells[j].trap&&!isWall(s.cells[j])).length}function save(){try{if(typeof recordLibrarySpells==='function')recordLibrarySpells();localStorage.setItem('ash-v1',JSON.stringify(rosterSaveState()))}catch{}}function markDeaths(){s.members.forEach((m,i)=>{if(s.hp[i]<=0&&m.status==='ok'){leaveHiding(i);m.status='dead'}})}
 function hurt(n){s.hp=s.hp.map((h,i)=>activeMember(i)?Math.max(0,h-n):h);markDeaths();if(!activeMembers().length){defeat()}}
-function cell(i,action='forward'){if(currentChest()||s.area!=='dungeon'||s.pendingStairs||s.pendingElevator||logBusy()||s.done||s.enemy||s.pendingBoss||s.pendingFountain)return;let c=s.cells[i];if(mode==='flag'){if(!c.open)c.flag=c.flag?false:(s.flagKind||'power');render();return}if(!adjacent(s.pos,i)){log('現在地の上下左右に隣接するマスを選んでください。');render();return}if(c.flag){log('旗のあるマスには移動できない。旗を外すと進めます。');render();return}tickAilments(false);if(s.done){render();return}let previous=s.pos,wasOpen=c.open;s.previousPos=previous;setPlayerPosition(i);if(s.milwaSteps>0)s.milwaSteps--;
+function cell(i,action='forward'){if(currentChest()||s.area!=='dungeon'||s.pendingStairs||s.pendingElevator||logBusy()||s.done||s.enemy||s.pendingBoss||s.pendingFountain)return;let c=s.cells[i];
+ if(isWall(c)){
+  if(mode==='flag')flag(i);
+  else{log('外壁が行く手を塞いでいる。');render()}
+  return;
+ }
+ if(mode==='flag'){if(!c.open)c.flag=c.flag?false:(s.flagKind||'power');render();return}if(!adjacent(s.pos,i)){log('現在地の上下左右に隣接するマスを選んでください。');render();return}if(c.flag){log('旗のあるマスには移動できない。旗を外すと進めます。');render();return}tickAilments(false);if(s.done){render();return}let previous=s.pos,wasOpen=c.open;s.previousPos=previous;setPlayerPosition(i);if(s.milwaSteps>0)s.milwaSteps--;
  if(c.spin===true)s.dir=Math.random()*4|0;
  if(c.type==='elevator'){c.open=true;s.pendingElevator=true;renderElevatorPick();$('#elevatorpick').showModal();render();return}if(c.type==='boss'&&!s.relic){c.open=true;s.pendingBoss={previous};log('階段の上に誰かが覆いかぶさっている。');render();return}if(!c.open){c.open=true;if(c.trap){if(triggerFloorTrap(c)){render();return}}else log(num(i)?`警告：周囲に罠が${num(i)}個。`:'静かな部屋。周囲に罠はない。')}
  if(!s.done){
@@ -149,7 +204,7 @@ function cell(i,action='forward'){if(currentChest()||s.area!=='dungeon'||s.pendi
   if(c.type==='down'){
    s.pendingStairs='down';log(`地下${s.floor+1}階に移動しますか？`);
   }else if(c.type==='stairs'){
-   s.pendingStairs=true;log(s.floor===1?'町に移動しますか？':`地下${s.floor-1}階に移動しますか？`);
+   offerAscent();
   }else if(c.fountain){
    s.pendingFountain=true;
   }else if(Math.random()<encounterRate(i,wasOpen,action))encounter(i,!wasOpen,action);
@@ -187,7 +242,7 @@ function memberAgility(i){return s.members[i].agi??agilityFor(jobOf(i),s.members
 function snapshotWeaponEffects(pos=s.pos){
  const cells=around(pos).map(j=>s.cells[j]);
  return {pos,number:num(pos),flags:cells.filter(c=>c.flag).length,
-  correctFlags:cells.filter(c=>c.flag&&c.trap).length,unexplored:cells.some(c=>!c.open),
+  correctFlags:cells.filter(c=>c.flag&&c.trap).length,unexplored:cells.some(c=>!c.open&&!isWall(c)),
   members:s.members.flatMap((m,i)=>activeMember(i)?[{id:m.id,weapon:equippedWeapon(i).id,firstHit:false}]:[])};
 }
 function combatWeaponEffect(i){
@@ -207,7 +262,7 @@ function victoryWeaponEffects(combat){
    for(const j of neighbors){const c=s.cells[j];if(c.trap&&c.flag){c.trap=false;c.disarmed=true;c.flag=false;count++}}
    log(`${NAMES[i]}の武器が周囲の罠を${count}個解除した。`);
   }else{
-   const candidates=neighbors.filter(j=>s.cells[j].safe&&!s.cells[j].open&&!s.cells[j].trap);
+   const candidates=neighbors.filter(j=>s.cells[j].safe&&!s.cells[j].open&&explorable(s.cells[j]));
    if(candidates.length){
     const j=candidates[Math.random()*candidates.length|0];s.cells[j].open=true;s.cells[j].flag=false;
     log(`${NAMES[i]}の武器が周囲の安全なマスを1つ開いた。`);
@@ -539,17 +594,17 @@ function confirmSaveImport(){
  }
  location.reload();
 }
-function canThiefDisarm(i){const k=target();return !!s.members[i]&&[3,6].includes(jobOf(i))&&!partyIncapacitated(i)&&idle()&&s.area==='dungeon'&&!s.members[i].disarmUsed&&k>=0&&k<s.cells.length&&!s.cells[k].open}
+function canThiefDisarm(i){const k=target();return !!s.members[i]&&[3,6].includes(jobOf(i))&&!partyIncapacitated(i)&&idle()&&s.area==='dungeon'&&!s.members[i].disarmUsed&&k>=0&&k<s.cells.length&&!isWall(s.cells[k])&&!s.cells[k].open}
 function thiefDisarm(i){if(!canThiefDisarm(i))return;const t=target(),c=s.cells[t];s.members[i].disarmUsed=true;c.flag=false;if(c.trap){c.trap=false;c.disarmed=true;log(`${NAMES[i]}は目の前の罠を解除した。`)}else log(`${NAMES[i]}は目の前を調べた。罠はなかった。`);c.open=true;checkElevatorUnlock(t);render()}
 function enterTown(){if(!idle())return;const carried=s.defeatPending?[]:s.members.filter(m=>['dead','ash','lost','stone'].includes(m.status)).map(m=>({id:m.id,name:m.name||CLASSES[m.job??0].name,status:m.status}));s.area='town';const levels=s.members.map((m,i)=>m.status==='ok'?i:-1).filter(i=>i>=0);levelUp(levels);s.hp=s.members.map((m,i)=>m.status==='ok'?m.maxHP:s.hp[i]);s.mp=s.members.map((m,i)=>m.status==='ok'?m.maxMP:s.mp[i]);s.templeReport=carried.map(({name,status})=>({name,status}));s.ailments=s.ailments.map(()=>freshAilments());if(carried.length)removeFromParty(carried.map(x=>x.id));s.light=false;s.milwaSteps=0;s.teppeki=false;s.watchful=false;s.flagSight=false;s.dumapicUses=0;s.floodUses=0;for(const m of s.members)delete m.disarmUsed;for(const r of s.reserve||[])delete r.members.disarmUsed;s.ailments=s.ailments.map(()=>freshAilments());s.scan=5;s.commands=s.members.map((m,i)=>i<3?'fight':'guard');s.enemy=null;s.pendingBoss=null;s.pendingStairs=false;s.pendingElevator=false;s.pendingFountain=false;resetDungeon();autoReorderParty('town');render();showTempleCarryReport()}
 function resetDungeon(){let report=s.levelReport;fresh(1);s.area='town';s.floors={};s.cells.forEach(c=>c.open=false);s.logs=[];s.levelReport=report;s.dungeonCycleVersion=1;}
 function enterDungeon(){if(!s.members.length||s.area!=='town'||!idle())return;if(s.members.some(m=>m.status!=='ok')){$('#townnotice').textContent='死亡したメンバーを外してください。';render();return;}$('#townnotice').textContent='';if(s.done||s.floor!==1||!s.dungeonCycleVersion)resetDungeon();s.area='dungeon';s.pos=s.start;s.cells[s.start].open=true;revealHeadlight();log('迷宮へ入った。');render()}
-function answerStairs(yes){if(logBusy()||!s.pendingStairs)return;let down=s.pendingStairs==='down';s.pendingStairs=false;if(yes){if(down)travelFloor(s.floor+1);else if(s.floor>1)travelFloor(s.floor-1);else enterTown();}else{log('階段の前にとどまった。');render()}}
+function answerStairs(yes){if(logBusy()||!s.pendingStairs)return;let down=s.pendingStairs==='down';s.pendingStairs=false;if(yes){if(down)travelFloor(s.floor+1);else if(s.floor>1)travelFloor(s.floor-1);else enterTown();}else{if(down&&sharedStairs())offerAscent();else log('階段の前にとどまった。');render()}}
 function defeat(){
  if(s.defeatPending||!s.members.length)return;
  clearBattleSilence();clearBattleFear();
  s.members.forEach((m,i)=>{if(m.status==='stone')return;if(m.status==='ok')m.status='dead';s.hp[i]=0});
- (s.corpses??=[]).push({id:crypto.randomUUID(),floor:s.floor,cell:s.pos,records:structuredClone(partyRecords()),gold:s.gold});
+ (s.corpses??=[]).push({id:crypto.randomUUID(),floor:s.floor,cell:isWall(s.cells[s.pos])?nearestNormalCell(s.pos):s.pos,records:structuredClone(partyRecords()),gold:s.gold});
  s.gold=0;s.defeatPending=true;s.done=true;s.enemy=null;s.pendingBoss=null;s.pendingStairs=false;
  // Keep the party visible until its queued damage/death snapshots have played.
  log('一行は全滅した。遺体は迷宮に残された。町で態勢を立て直そう。');save();
@@ -828,7 +883,7 @@ $('#itemboxclose').onclick=()=>$('#itemboxdialog').close();
 for(const tab of ITEM_BOX_TABS)$('#itemboxtab-'+tab).onclick=()=>{itemBoxTab=tab;renderItemBox();$('#itemboxbody').scrollTop=0};
 function target(turn=0){const d=((s.dir||0)+turn+4)%4;const dx=[0,1,0,-1][d],dy=[-1,0,1,0][d];const x=s.pos%size()+dx,y=(s.pos/size()|0)+dy;return cellIndex(x,y)}
 function move(action){if(allyTargetPick||currentChest()||s.area!=='dungeon'||s.pendingStairs||s.pendingElevator||logBusy()||s.done||s.enemy||s.pendingBoss||s.pendingFountain)return;if(action==='left'||action==='right'){s.dir=(s.dir+(action==='left'?3:1))%4;render();return}let i=target(({back:2,strafeLeft:-1,strafeRight:1})[action]??0);if(i<0){log('外壁が行く手を塞いでいる。');render();return}mode='move';cell(i,action)}
-function flag(i){if(allyTargetPick||currentChest()||s.area!=='dungeon'||s.pendingStairs||s.pendingElevator||logBusy()||s.done||s.enemy||s.pendingBoss||s.pendingFountain||i<0)return;let c=s.cells[i];if(c.open){log('探索済みの部屋には旗を立てられない。');render();return}c.flag=c.flag?false:(s.flagKind||'power');render()}
+function flag(i){if(allyTargetPick||currentChest()||s.area!=='dungeon'||s.pendingStairs||s.pendingElevator||logBusy()||s.done||s.enemy||s.pendingBoss||s.pendingFountain||i<0)return;let c=s.cells[i];if(isWall(c)){log('壁には旗を立てられない。');render();return}if(c.open){log('探索済みの部屋には旗を立てられない。');render();return}c.flag=c.flag?false:(s.flagKind||'power');render()}
 // Environment colors only; green preserves the existing view.
 const SCENE_PALETTES={
   green:{ceiling:'#121914',back:'#2d382d',floor:'#202722',current:'#3b493c',numbered:'#34413a',open:'#202722',door:'#151f1b',line:'#46513f',symbol:'#d6d9c9',guardian:'#231b18',guardianLine:'#b58663',faceSymbol:'#e8d2a2',corridorLine:'#829079'},
@@ -839,7 +894,7 @@ const SCENE_PALETTES={
   purple:{ceiling:'#140f1d',back:'#2c2340',floor:'#211a30',current:'#41335c',numbered:'#3b2f52',open:'#211a30',door:'#191325',line:'#554573',symbol:'#ddd3ee',guardian:'#201226',guardianLine:'#9a7fc0',faceSymbol:'#ddd3ee',corridorLine:'#554573'},
 };
 let currentFloorTheme='green';
-function face(i){const p=SCENE_PALETTES[currentFloorTheme];if(i<0)return {fill:p.open,label:'外壁',symbol:'',sub:''};let c=s.cells[i],symbol=c.open&&c.type==='elevator'?'E':c.open&&c.type==='boss'?'☠':c.open&&c.chest&&!c.chest.opened?'▣':c.open&&c.type==='down'?'⇩':c.open&&c.type==='stairs'?'⇧':c.flag?'⚑':c.open?(c.spent?'×':String(num(i))):c.disarmed?'✓':c.safe?'✓':'？';return {color:c.flag?FLAG_COLORS[placedFlag(c)]:/^(?:[0-9]+|？)$/.test(symbol)?'#e8d2a2':p.faceSymbol,fill:c.open?p.current:c.safe?p.numbered:p.door,label:c.open?'探索済み':c.safe?'安全確認済み':'未探索',symbol,sub:c.disarmed?'罠を解除済み':c.spent?'作動済みの罠':c.flag?'旗あり':c.open?'周囲の罠の数':''}}
+function face(i){const p=SCENE_PALETTES[currentFloorTheme];if(i<0)return {fill:p.open,label:'外壁',symbol:'',sub:''};if(isWall(s.cells[i]))return {wall:true,fill:p.back,label:'壁',symbol:'',sub:''};let c=s.cells[i],symbol=c.open&&c.type==='elevator'?'E':c.open&&c.type==='boss'?'☠':c.open&&c.chest&&!c.chest.opened?'▣':c.open&&c.type==='down'?'⇩':c.open&&c.type==='stairs'?'⇧':c.flag?'⚑':c.open?(c.spent?'×':String(num(i))):c.disarmed?'✓':c.safe?'✓':'？';return {color:c.flag?FLAG_COLORS[placedFlag(c)]:/^(?:[0-9]+|？)$/.test(symbol)?'#e8d2a2':p.faceSymbol,fill:c.open?p.current:c.safe?p.numbered:p.door,label:c.open?'探索済み':c.safe?'安全確認済み':'未探索',symbol,sub:c.disarmed?'罠を解除済み':c.spent?'作動済みの罠':c.flag?'旗あり':c.open?'周囲の罠の数':''}}
 function sceneEnemyRow(g){
  const units=g.units.filter(e=>!e.rewarded);
  const ready=units.filter(enemyReady).length;
@@ -873,6 +928,15 @@ $('#enemy-sprite-filters').innerHTML=Object.entries(SCENE_PALETTES).map(([theme,
  }).join('');
  return `<filter id="enemy-${theme}" color-interpolation-filters="sRGB"><feComponentTransfer>${channels}</feComponentTransfer></filter>`;
 }).join('');
+function wallJoints(front,left,right,color){
+ const side='M0 100L200 150M0 200H200M0 300L200 250M120 60V140M60 125V200M120 200V260M60 285V370';
+ const lines=[
+  front.wall?'<path d="M200 150H440M200 200H440M200 250H440M280 100V150M360 100V150M240 150V200M320 150V200M400 150V200M280 200V250M360 200V250M240 250V300M320 250V300M400 250V300"/>':'',
+  left.wall?`<path d="${side}"/>`:'',
+  right.wall?`<path transform="translate(640 0) scale(-1 1)" d="${side}"/>`:''
+ ].join('');
+ return lines?`<g class="wall-face" fill="none" stroke="${color}" stroke-width="2">${lines}</g>`:'';
+}
 function scene(){
  const p=SCENE_PALETTES[currentFloorTheme],combat=visibleCombat();
  const f=face(target()),l=face(target(-1)),r=face(target(1));
@@ -893,7 +957,7 @@ function scene(){
   <path d="M0 400H640L440 300H200Z" fill="${p.back}"/>
   <path d="M0 0L200 100V300L0 400Z" fill="${l.fill}"/>
   <path d="M640 0L440 100V300L640 400Z" fill="${r.fill}"/>
-  <path d="M200 100H440V300H200Z" fill="${f.fill}"/>
+  <path d="M200 100H440V300H200Z" fill="${f.fill}"/>${wallJoints(f,l,r,p.line)}
   <g fill="none" stroke="${p.corridorLine}" stroke-width="1.5"><path d="M0 0L200 100H440L640 0M0 400L200 300H440L640 400M200 100V300M440 100V300"/></g>
   ${panel(l,96)}${panel(f,320,diagonalSight().some(i=>i>=0)?38:58)}${panel(r,544)}
   ${combat?'':txt(320,378,String(num(s.pos)),36,'#ffdf9e')}${distantSight(!!combat)}${frames}${guardian}
@@ -903,7 +967,7 @@ function mapZoneRadius(){
  if(s.floor!==6)return 3;
  let total=0,unexplored=0;
  for(const c of s.cells){
-  if(c.trap)continue;
+  if(!explorable(c))continue;
   total++;
   if(!c.open)unexplored++;
  }
@@ -983,7 +1047,15 @@ function renderTownScreen(){
  $('#library').hidden=!showLibrary;
 }
 function render({settledPosition=true,logPrepended=false}={}){
- if(settledPosition)dispelAntimagicEffects();
+ if(settledPosition){
+  dispelAntimagicEffects();
+  // Remember the front three cells even in a blind zone, before saving.
+  // Floor generation in transit has not chosen the actual landing yet.
+  if(s.area==='dungeon'&&!s.done&&s.floor===6){
+   s.dir??=1;
+   for(const i of [target(),...forwardDiagonals()])if(isWall(s.cells[i]))s.cells[i].wallSeen=true;
+  }
+ }
  const fountainDialog=$('#fountaindialog');
  if(s.pendingFountain&&!fountainDialog.open)fountainDialog.showModal();
  if(!s.pendingFountain&&fountainDialog.open)fountainDialog.close();
@@ -997,13 +1069,14 @@ function render({settledPosition=true,logPrepended=false}={}){
  const corpseCells=new Set(s.corpses.filter(c=>c.floor===s.floor).map(c=>c.cell));
  $('#board').innerHTML=s.cells.map((c,i)=>{
   const frame=lit&&s.floor===5?floor5ZoneFrame(i):frameClass?mapZoneFrame(i,boardSize,frameClass,radius):'';
+  const wall=isWall(c)&&c.wallSeen;
   return mapBlind
   ? `<button class="cell blind${frame}" data-i="${i}" aria-label="地図のマス"></button>`
-  : `<button class="cell ${c.open?'open':''} ${s.pos===i?'here':''} ${[target(),target(-1),target(1),...diagonalSight()].includes(i)?'in-view':''} ${c.open&&c.type==='boss'?'boss-cell':''}${frame}" data-i="${i}"  aria-label="${(i/size()|0)+1}行${i%size()+1}列 ${s.pos===i?'現在地 ':''}${corpseCells.has(i)?'遺体 ':''}${c.open&&c.type==='elevator'?'昇降機 ':''}${c.open?'周囲の罠'+num(i):c.flag?FLAG_NAMES[placedFlag(c)]:'未探索'}${s.flagSight&&s.pos===i?'、周囲の旗'+flagSightCount()+'本':''}">${s.pos===i?`<svg class="direction-marker" viewBox="0 0 40 40" aria-hidden="true"><polygon points="20,3 34,35 6,35" transform="rotate(${s.dir*90} 20 20)" fill="#d7b881" fill-opacity=".12" stroke="#d7b881" stroke-width="1.5" stroke-linejoin="round"/></svg>`:''}<span class="cell-number" style="${c.flag?'color:'+FLAG_COLORS[placedFlag(c)]:''}">${corpseCells.has(i)?'🦴':s.pos===i?num(i):c.open?(c.type==='elevator'?'E':c.type==='boss'?'☠':c.chest&&!c.chest.opened?'▣':c.type==='down'?'⇩':c.type==='stairs'?'⇧':c.spent?'×':num(i)):c.flag?'⚑':c.safe?'✓':''}</span>${s.flagSight&&s.pos===i?`<span class="flag-sight-count">${flagSightCount()}</span>`:''}</button>`;
+  : `<button class="cell ${wall?'wall':c.open?'open':''} ${s.pos===i?'here':''} ${[target(),target(-1),target(1),...diagonalSight()].includes(i)?'in-view':''} ${c.open&&c.type==='boss'?'boss-cell':''}${frame}" data-i="${i}"  aria-label="${(i/size()|0)+1}行${i%size()+1}列 ${s.pos===i?'現在地 ':''}${corpseCells.has(i)?'遺体 ':''}${c.open&&c.type==='elevator'?'昇降機 ':''}${wall?'壁':c.open?'周囲の罠'+num(i):c.flag?FLAG_NAMES[placedFlag(c)]:'未探索'}${s.flagSight&&s.pos===i?'、周囲の旗'+flagSightCount()+'本':''}">${s.pos===i?`<svg class="direction-marker" viewBox="0 0 40 40" aria-hidden="true"><polygon points="20,3 34,35 6,35" transform="rotate(${s.dir*90} 20 20)" fill="#d7b881" fill-opacity=".12" stroke="#d7b881" stroke-width="1.5" stroke-linejoin="round"/></svg>`:''}<span class="cell-number" style="${c.flag?'color:'+FLAG_COLORS[placedFlag(c)]:''}">${wall?'壁':corpseCells.has(i)?'🦴':s.pos===i?num(i):c.open?(c.type==='elevator'?'E':c.type==='boss'?'☠':c.chest&&!c.chest.opened?'▣':c.type==='down'?'⇩':c.type==='stairs'?'⇧':c.spent?'×':num(i)):c.flag?'⚑':c.safe?'✓':''}</span>${s.flagSight&&s.pos===i?`<span class="flag-sight-count">${flagSightCount()}</span>`:''}</button>`;
  }).join('');
  $('#log').replaceChildren(...s.logs.map(t=>{let d=document.createElement('div');d.innerHTML=coloredLog(t);return d}));
  if($('#logdialog').open)syncLogDialog({logPrepended});
- $('#bosschoice').hidden=!s.pendingBoss&&!s.pendingStairs;$('#bossyes').textContent=s.pendingBoss?'戦う':'はい';$('#bossno').textContent=s.pendingBoss?'戻る':'いいえ';$('#bossyes').disabled=logBusy();$('#bossno').disabled=logBusy();let combat=visibleCombat();$('.controls').hidden=!!combat||!!s.enemy;$('#battle').hidden=!combat;$('#commandreviewpopup').hidden=true;if(combat){$('#battle').innerHTML=`<div id="commandentry"></div>`;renderCommandEntry()}$('#frontflag').disabled=!!allyTargetPick||!!currentChest()||s.area!=='dungeon'||!!s.pendingStairs||s.pendingElevator||logBusy()||s.done||!!s.enemy||!!s.pendingBoss||s.pendingFountain||target()<0;document.querySelectorAll('[data-action]').forEach(b=>b.disabled=!!allyTargetPick||!!currentChest()||s.area!=='dungeon'||!!s.pendingStairs||s.pendingElevator||logBusy()||s.done||!!s.enemy||!!s.pendingBoss||s.pendingFountain);$('#chestactions').hidden=!currentChest()||!!s.enemy||!!visibleCombat()||logBusy()||s.done;const chestOpener=thiefMember();$('#chestthief').hidden=chestOpener<0;if(chestOpener>=0)$('#chestthief').textContent=memberClass(chestOpener).name+'が調べて開ける';$('#chestthief').disabled=logBusy();$('#chestcalfo').hidden=calfoCaster()<0;$('#chestcalfo').disabled=logBusy();$('#chestopen').disabled=logBusy();$('#chestabandon').disabled=logBusy();$('#statsopen').disabled=!!allyTargetPick;$('#maptoggle').disabled=!!allyTargetPick;renderAllyTargetPick(focusedAllyTarget);scene()}
+ $('#bosschoice').hidden=!s.pendingBoss&&!s.pendingStairs;$('#bossyes').textContent=s.pendingBoss?'戦う':'はい';$('#bossno').textContent=s.pendingBoss?(sharedStairs()?'上り階段':'戻る'):'いいえ';$('#bossyes').disabled=logBusy();$('#bossno').disabled=logBusy();let combat=visibleCombat();$('.controls').hidden=!!combat||!!s.enemy;$('#battle').hidden=!combat;$('#commandreviewpopup').hidden=true;if(combat){$('#battle').innerHTML=`<div id="commandentry"></div>`;renderCommandEntry()}$('#frontflag').disabled=!!allyTargetPick||!!currentChest()||s.area!=='dungeon'||!!s.pendingStairs||s.pendingElevator||logBusy()||s.done||!!s.enemy||!!s.pendingBoss||s.pendingFountain||target()<0;document.querySelectorAll('[data-action]').forEach(b=>b.disabled=!!allyTargetPick||!!currentChest()||s.area!=='dungeon'||!!s.pendingStairs||s.pendingElevator||logBusy()||s.done||!!s.enemy||!!s.pendingBoss||s.pendingFountain);$('#chestactions').hidden=!currentChest()||!!s.enemy||!!visibleCombat()||logBusy()||s.done;const chestOpener=thiefMember();$('#chestthief').hidden=chestOpener<0;if(chestOpener>=0)$('#chestthief').textContent=memberClass(chestOpener).name+'が調べて開ける';$('#chestthief').disabled=logBusy();$('#chestcalfo').hidden=calfoCaster()<0;$('#chestcalfo').disabled=logBusy();$('#chestopen').disabled=logBusy();$('#chestabandon').disabled=logBusy();$('#statsopen').disabled=!!allyTargetPick;$('#maptoggle').disabled=!!allyTargetPick;renderAllyTargetPick(focusedAllyTarget);scene()}
 function syncLogDialog({showLatest=false,logPrepended=false}={}){
  const body=$('#logdialogbody'),scrollTop=body.scrollTop;
  const rows=Array.from($('#log').children,row=>row.cloneNode(true));
@@ -1164,9 +1237,12 @@ function enterFloor(next,{keepLog}={}){
  if(pending.length){logQueue.push(...pending);if(logTimer===null)logTimer=setTimeout(pumpLog,0)}
  return true;
 }
-function placeElevator(exclude=-1){if(!s.elevatorFloors.includes(s.floor))return;const eligible=i=>{const c=s.cells[i];return c&&c.type===''&&!c.trap&&!c.chest&&!c.fountain&&!s.corpses.some(x=>x.floor===s.floor&&x.cell===i)&&i!==s.pos&&i!==s.start&&i!==s.boss};let pool=s.cells.map((_,i)=>i).filter(i=>eligible(i));if(s.floor===1)pool=pool.filter(i=>Math.max(Math.abs(i%size()-s.start%size()),Math.abs((i/size()|0)-(s.start/size()|0)))<=2);// If exclusion leaves no candidate after the floor distance limit, keep the legacy pool so the elevator is not lost.
+function placeElevator(exclude=-1){if(!s.elevatorFloors.includes(s.floor))return;
+ // Already generated 6F saves without walls retain the original placement pool.
+ const hasRoom=s.floor===6&&s.cells.some(isWall);
+ const eligible=i=>{const c=s.cells[i];return c&&c.type===''&&!c.trap&&!c.chest&&!c.fountain&&(!hasRoom||chebyshevDistance(i,s.boss)>2)&&!s.corpses.some(x=>x.floor===s.floor&&x.cell===i)&&i!==s.pos&&i!==s.start&&i!==s.boss};let pool=s.cells.map((_,i)=>i).filter(i=>eligible(i));if(s.floor===1)pool=pool.filter(i=>Math.max(Math.abs(i%size()-s.start%size()),Math.abs((i/size()|0)-(s.start/size()|0)))<=2);// If exclusion leaves no candidate after the floor distance limit, keep the legacy pool so the elevator is not lost.
 const filtered=pool.filter(i=>i!==exclude);if(filtered.length)pool=filtered;if(!pool.length)return;const i=pool[Math.random()*pool.length|0];s.cells[i].type='elevator';s.cells[i].open=false;}
-function checkElevatorUnlock(exclude=-1){if(s.elevatorFloors.includes(s.floor)||!s.cells.every(c=>c.trap||c.open))return;s.elevatorFloors.push(s.floor);s.elevatorFloors.sort((a,b)=>a-b);placeElevator(exclude);const msg=s.floor===1?'昇降機が使えるようになった！ 昇降機（E）から解放した階へ移動できます。':`地下${s.floor}階に昇降機が止まるようになった。`;log(msg);s.elevatorNotice=msg;}
+function checkElevatorUnlock(exclude=-1){if(s.elevatorFloors.includes(s.floor)||s.cells.some(c=>!c.open&&explorable(c)))return;s.elevatorFloors.push(s.floor);s.elevatorFloors.sort((a,b)=>a-b);placeElevator(exclude);const msg=s.floor===1?'昇降機が使えるようになった！ 昇降機（E）から解放した階へ移動できます。':`地下${s.floor}階に昇降機が止まるようになった。`;log(msg);s.elevatorNotice=msg;}
 function travelElevator(n){
  if(!s.elevatorFloors.includes(n)||n===s.floor)return false;
  const generated=enterFloor(n);
@@ -1233,7 +1309,7 @@ function combatActionOrder(){
 function levelHitBonus(e,i){return Math.max(-3,Math.min(3,Math.trunc((monsterLevel(e)-s.members[i].level)/3)))||0}
 function escapeChance(){if(!s.enemy||s.enemy.boss||s.enemy.flagEffect?.bad)return 0;let party=s.members.reduce((a,m,i)=>{if(activeMember(i)&&!s.ailments[i].poison&&!s.ailments[i].paralysis){a.total+=m.level;a.count++}return a},{total:0,count:0}),enemies=s.enemy.units.reduce((a,e)=>{if(e.hp>0&&!e.sleep){a.total+=monsterLevel(e);a.count++}return a},{total:0,count:0});if(!party.count)return 10;let bonus=party.count===1?15:party.count===2?10:party.count===3?5:0,partyAverage=party.total/party.count,enemyAverage=enemies.count?enemies.total/enemies.count:0;return Math.max(10,Math.min(95,50+5*(partyAverage-enemyAverage)+bonus))}
 var escapeMapHold=false;
-function flee(){if(logBusy()||!s.enemy||s.done||s.enemy.boss||s.enemy.flagEffect?.bad)return;displayVitals=snapshotVitals();tickAilments();if(s.done){render();return}if(Math.random()*100<escapeChance()){let from=s.pos,to=s.enemy.escapeTo??s.previousPos??s.start;if(!adjacent(from,to)){to=around(from).find(i=>adjacent(from,i)&&s.cells[i].open&&!s.cells[i].trap)??from}clearBattleSilence();clearBattleFear();s.enemy=null;setPlayerPosition(to);s.previousPos=from;autoReorderParty('escape');escapeMapHold=true;log('逃走に成功。一歩前のマスへ戻った。')}else{s.enemy.hiddenIds=[];log('逃走に失敗！');if(s.enemy.initiative==='party')s.enemy.initiative='normal';else enemyTurn(s.members.map(()=>'flee'))}finishBattleTurn();render()}
+function flee(){if(logBusy()||!s.enemy||s.done||s.enemy.boss||s.enemy.flagEffect?.bad)return;displayVitals=snapshotVitals();tickAilments();if(s.done){render();return}if(Math.random()*100<escapeChance()){let from=s.pos,to=s.enemy.escapeTo??s.previousPos??s.start;if(!adjacent(from,to)||isWall(s.cells[to])){to=around(from).find(i=>adjacent(from,i)&&!isWall(s.cells[i])&&s.cells[i].open&&!s.cells[i].trap)??from}clearBattleSilence();clearBattleFear();s.enemy=null;setPlayerPosition(to);s.previousPos=from;autoReorderParty('escape');escapeMapHold=true;log('逃走に成功。一歩前のマスへ戻った。')}else{s.enemy.hiddenIds=[];log('逃走に失敗！');if(s.enemy.initiative==='party')s.enemy.initiative='normal';else enemyTurn(s.members.map(()=>'flee'))}finishBattleTurn();render()}
 
 magicUI();medicineUI();flagUI();partyUI();libraryUI();
 

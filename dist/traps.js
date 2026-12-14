@@ -27,6 +27,22 @@ function triggerFloorTrap(c){
  else if(t.id==='paralysis'){log('麻痺の針の罠！ 針が飛び出した。');afflict(i,'paralysis')}
  else if(t.id==='pitfall'){if(s.floor>=MAX_FLOOR)log('落とし穴の罠は不発に終わった。');else{log('落とし穴の罠！ 一行は下の階へ落ちた。');descendPitfall()}}
  else if(t.id==='rise'){if(s.floor<=1)log('浮上穴の罠は不発に終わった。');else{log('浮上穴の罠！ 一行の身体は浮き上がり上層へ転移した！');ascendRise()}}
- else {let candidates=s.cells.map((v,j)=>j!==s.pos&&!v.type&&!v.trap&&!v.flag&&!v.chest?j:-1).filter(j=>j>=0);if(candidates.length){s.previousPos=s.pos;setPlayerPosition(candidates[Math.random()*candidates.length|0]);s.cells[s.pos].open=true;log('転移の罠！ 一行は別の部屋に飛ばされた。');log(`警告：周囲に罠が${num(s.pos)}個。`)}else log('転移の罠は不発に終わった。')}
+ else {
+  const candidates=s.cells.flatMap((v,j)=>j!==s.pos&&(!v.type||isWall(v))&&!v.trap&&!v.flag&&!v.chest?[j]:[]);
+  if(candidates.length){
+   s.previousPos=s.pos;
+   setPlayerPosition(candidates[Math.random()*candidates.length|0]);
+   log('転移の罠！ 一行は別の部屋に飛ばされた。');
+   if(isWall(s.cells[s.pos])){
+    s.hp.fill(0);
+    for(const m of s.members)if(m.status==='stone')m.status='dead';
+    markDeaths();
+    log('石の中にいる。');
+   }else{
+    s.cells[s.pos].open=true;
+    log(`警告：周囲に罠が${num(s.pos)}個。`);
+   }
+  }else log('転移の罠は不発に終わった。');
+ }
  if(!activeMembers().length)defeat();else autoReorderParty('floor-trap');return t.id==='teleport'||t.id==='pitfall'||t.id==='rise';
 }

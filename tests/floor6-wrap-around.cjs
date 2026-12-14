@@ -71,18 +71,18 @@ console.log('PASS 173 wrapped traps, flags, headlight, saved floor, weapon snaps
 
 {
   const g = game(null, () => .5);
-  // At (0,0), exclude the 5x5 square spanning all four corners. Sample every
-  // remaining guardian slot, with traps drawn from alternating ends of the pool.
+  // 175 fixes the guardian at (6,6). Sample every legal start instead,
+  // including all four corners, with traps drawn from both ends of the pool.
   const expected = Array.from({length:144}, (_,i)=>i).filter(i=>{
-    const x=i%12, y=Math.floor(i/12);
+    const x=Math.abs(i%12-6), y=Math.abs(Math.floor(i/12)-6);
     return Math.max(Math.min(x,12-x),Math.min(y,12-y))>2;
   });
-  for (const [k,boss] of expected.entries()) {
+  for (const [k,start] of expected.entries()) {
     const roll=(k+.5)/expected.length;
-    g.run(`var rolls=[0,${roll}]; Math.random=()=>rolls.shift()??${k%2 ? .999 : 0}; fresh(6)`);
+    g.run(`var rolls=[${roll},0]; Math.random=()=>rolls.shift()??${k%2 ? .999 : 0}; fresh(6)`);
     for (const stage of ['fresh','reloadFloor']) {
       if (stage==='reloadFloor') g.run(`rolls=[${roll}]; reloadFloor()`);
-      assert.deepEqual(read(g, '[s.start,s.boss,num(0),s.cells.filter(c=>c.trap).length]'), [0,boss,0,27], stage);
+      assert.deepEqual(read(g, '[s.start,s.boss,num(s.start),s.cells.filter(c=>c.trap).length]'), [start,78,0,27], stage);
     }
   }
   // Away from the stairs, only the current cell gets a safe neighborhood.

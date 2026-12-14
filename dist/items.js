@@ -165,7 +165,7 @@ function sacrificeBeforeAilment(i,type){
 function revealHeadlight(){
  if(!s.members.some((m,i)=>activeMember(i)&&equippedArmor(i,'head')?.effect?.kind==='headlight'))return;
  // Arrival has already settled. Only reveal cells; never visit or trigger them.
- for(const j of around(s.pos))if(!s.cells[j].open&&!s.cells[j].trap)s.cells[j].open=true;
+ for(const j of around(s.pos))if(!s.cells[j].open&&explorable(s.cells[j]))s.cells[j].open=true;
 }
 
 // Quotes capture the roster identity and the physical inventory order, including stacked medicines.

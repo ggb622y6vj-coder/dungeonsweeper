@@ -34,6 +34,8 @@ function checkCircle(board, radius, frame = 'zoneframe') {
   const g = game(null, () => 0);
   g.run(`
     fresh(6);
+    // Model a pre-175 save so the original 117/120-cell boundaries stay covered.
+    for(const c of s.cells)if(c.type==='wall')c.type='';
     function explore(count) {
       // Keep the corner and center open for the two map views.
       const safe = s.cells.filter((c,i) => !c.trap && i!==0 && i!==65);
@@ -45,7 +47,7 @@ function checkCircle(board, radius, frame = 'zoneframe') {
   g.run("$('#maptoggle').onclick()");
   checkCircle(checkMap(g,true), Infinity);
   const logs = g.run('JSON.stringify(s.logs)');
-  // 117 safe cells on a fresh floor. Disarming three traps makes each exact cutoff reachable.
+  // 117 safe cells on a legacy floor. Disarming three traps makes each exact cutoff reachable.
   for (const [total, stages] of [
     [117, [[11,Infinity],[12,6],[35,6],[36,4.5],[58,4.5],[59,3],[93,3],[94,0]]],
     [120, [[11,Infinity],[12,6],[35,6],[36,4.5],[59,4.5],[60,3],[95,3],[96,0],[120,0]]],
@@ -74,7 +76,7 @@ console.log('PASS 174 6F threshold boundaries, all positions, map masking, notic
 
 {
   const g = game(null, () => 0);
-  g.run('fresh(6); s.cells.filter(c=>!c.trap).slice(0,40).forEach(c=>c.open=true); s.milwaSteps=5; save()');
+  g.run('fresh(6); s.cells.filter(c=>!c.trap&&c.type!=="wall").slice(0,40).forEach(c=>c.open=true); s.milwaSteps=5; save()');
   const resumed = game(g.run("localStorage.getItem('ash-v1')"), () => 0);
   resumed.run("$('#maptoggle').onclick()");
   checkCircle(checkMap(resumed,false),4.5);

@@ -413,3 +413,4 @@ require('./monster-sprites.cjs');
 require('./floor5-zones.cjs');
 require('./floor6-wrap-around.cjs');
 require('./floor6-shrinking-blind-zone.cjs');
+require('./wall-cells-floor6-room.cjs');
