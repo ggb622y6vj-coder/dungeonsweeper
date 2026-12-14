@@ -103,7 +103,7 @@ function reloadFloor(){
  Object.assign(s,floorLandmarks(indices,pos));
  s.cells=indices.map(i=>i===pos?current:{trap:false,open:false,flag:false,type:''});
  // Keep the current cell's exploration state when the guardian or descent moves.
- if(s.floor===6&&pos!==s.boss&&(current.type==='boss'||current.type==='down'))current.type=pos===s.start?'stairs':'';
+ if(pos!==s.boss&&(current.type==='boss'||current.type==='down'))current.type=pos===s.start?'stairs':'';
  if(s.start!==pos)s.cells[s.start].type='stairs';
  s.cells[s.boss].type=s.floor<MAX_FLOOR&&(s.guardiansDefeated||[]).includes(s.floor)?'down':'boss';
  placeFloorTraps(indices);
