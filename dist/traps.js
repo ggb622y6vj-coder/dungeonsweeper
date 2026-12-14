@@ -34,8 +34,7 @@ function triggerFloorTrap(c){
    setPlayerPosition(candidates[Math.random()*candidates.length|0]);
    log('転移の罠！ 一行は別の部屋に飛ばされた。');
    if(isWall(s.cells[s.pos])){
-    s.hp.fill(0);
-    for(const m of s.members)if(m.status==='stone')m.status='dead';
+    s.members.forEach((m,i)=>{if(m.status!=='stone')s.hp[i]=0});
     markDeaths();
     log('石の中にいる。');
    }else{

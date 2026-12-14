@@ -225,8 +225,12 @@ function checkBody(g,origin) {
   assert.deepEqual(queue.map(e=>e.text),['罠だ！','転移の罠！ 一行は別の部屋に飛ばされた。','石の中にいる。',
     '一行は全滅した。遺体は迷宮に残された。町で態勢を立て直そう。']);
   assert(queue[1].hp.every(h=>h>0));
-  assert(queue[2].hp.every(h=>h===0));
-  assert(g.run("s.corpses[0].records.every(r=>r.members.status==='dead'&&r.hp===0)"));
+  const expectedHp=queue[1].hp.map((hp,i)=>i===1?hp:0);
+  const expectedStatuses=expectedHp.map((_,i)=>i===1?'stone':'dead');
+  assert.deepEqual(queue[2].hp,expectedHp);
+  assert.deepEqual(queue[2].members.map(m=>m.status),expectedStatuses);
+  assert.deepEqual(read(g,'s.corpses[0].records.map(r=>r.hp)'),expectedHp);
+  assert.deepEqual(read(g,'s.corpses[0].records.map(r=>r.members.status)'),expectedStatuses);
   checkBody(g,52);
   g.drain();
   assert.deepEqual(read(g,'[s.area,s.members.length,s.corpses.length]'),['town',0,1]);
