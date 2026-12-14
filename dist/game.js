@@ -977,8 +977,8 @@ function mapZoneRadius(){
  const rate=unexplored/total;
  if(rate>.9)return Infinity;
  if(rate>.7)return 6;
- if(rate>.5)return 4.5;
- if(rate>.2)return 3;
+ if(rate>.5)return 3;
+ if(rate>.2)return 1.5;
  return 0;
 }
 function inMapBlindZone(x,y,n,radius=3){
