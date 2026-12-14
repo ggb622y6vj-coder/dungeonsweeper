@@ -210,4 +210,4 @@
 | 172 | 2026-12-08 | 階層移動で新規生成された階の初期ログを「地下N階に到着した。」に統一 | 88e1aab | [spec](specs/172-unify-floor-arrival-log.md) | [実施](reports/172.md) |
 | 173 | 2026-12-13 | 6Fの四辺を反対側につなぎ、移動・逃走・周囲8マス・視界・守護者配置・再抽選に回り込みを適用 | fc84631 | [spec](specs/173-floor6-wrap-around.md) | [実施](reports/173.md) |
 | 174 | 2026-12-13 | 6Fに探索が進むと全面から同心円状に縮小し、最後に消滅する「地図が反応しないゾーン」を追加 | 32ca653 | [spec](specs/174-floor6-shrinking-blind-zone.md) | [実施](reports/174.md) |
-| 175 | 2026-12-14 | 壁マスと6F中央の小部屋を追加。守護者を中央に固定し、再抽選では現在地を優先する（Amendment 1） | 未コミット | [spec](specs/175-wall-cells-floor6-room.md) | [実施](reports/175.md) |
+| 175 | 2026-12-14 | 壁マスと6F中央の小部屋を追加。守護者を中央に固定し、再抽選では現在地を優先する（Amendment 1） | cca9305 | [spec](specs/175-wall-cells-floor6-room.md) | [実施](reports/175.md) |
