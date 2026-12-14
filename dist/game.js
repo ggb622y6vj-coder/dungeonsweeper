@@ -31,12 +31,13 @@ function freshAilments(){return {poison:false,paralysis:0,sleep:0,silence:0,fear
 function normalizeAilments(a){const fresh=freshAilments();if(a&&typeof a==='object')for(const key of Object.keys(fresh))if(a[key]===undefined)a[key]=fresh[key];return a&&typeof a==='object'?a:fresh}
 function isWall(c){return c?.type==='wall'}
 function explorable(c){return !c.trap&&!isWall(c)}
+const floor6RoomDistance=i=>chebyshevDistance(i,cellIndex(6,6));
 function floorLandmarks(indices,keep=-1){
  const pick=pool=>pool[Math.random()*pool.length|0];
  const keepStart=keep>=0&&keep===s.start;
  if(s.floor===6){
-  const boss=cellIndex(6,6);
-  const start=keepStart?keep:pick(indices.filter(i=>i!==keep&&chebyshevDistance(i,boss)>2));
+  const boss=pick([cellIndex(6,5),cellIndex(6,7),cellIndex(5,6),cellIndex(7,6)]);
+  const start=keepStart?keep:pick(indices.filter(i=>i!==keep&&floor6RoomDistance(i)>2&&chebyshevDistance(i,boss)>2));
   return {start,boss};
  }
  const start=keepStart?keep:pick(indices.filter(i=>i!==keep));
@@ -50,7 +51,7 @@ function placeFloor6Room(safe){
   const i=cellIndex(x,y);
   safe.add(i);
   // A reroll may leave the party in the old doorway.
-  if(i!==door&&i!==s.pos&&chebyshevDistance(i,s.boss)===2)s.cells[i].type='wall';
+  if(i!==door&&i!==s.pos&&(x===4||x===8||y===4||y===8))s.cells[i].type='wall';
  }
 }
 function fresh(floor=1,{settledPosition=true,initialLog='迷宮に到着。守護者のいる部屋を探そう。'}={}){let profile=s?{unknownEquipWarned:s.unknownEquipWarned,elevatorFloors:s.elevatorFloors||[],gold:s.gold,itemBox:s.itemBox,library:s.library,templeReport:s.templeReport,guardiansDefeated:s.guardiansDefeated||[],cleared:!!s.cleared,flagKind:s.flagKind,inventory:s.inventory,equipped:s.equipped,members:s.members,mp:s.mp,hp:s.hp,armor:s.armor,ailments:s.ailments,light:s.light,milwaSteps:s.milwaSteps||0,teppeki:!!s.teppeki,flagSight:!!s.flagSight,partyVersion:s.partyVersion,reserve:s.reserve,corpses:s.corpses,dumapicUses:s.dumapicUses,floodUses:s.floodUses,watchful:s.watchful}:null;clearTimeout(logTimer);logTimer=null;logQueue=[];displayVitals=null;displayCombat=undefined;encounterNotice='';
@@ -101,6 +102,8 @@ function reloadFloor(){
  const pos=s.pos,current=s.cells[pos],indices=s.cells.map((_,i)=>i);
  Object.assign(s,floorLandmarks(indices,pos));
  s.cells=indices.map(i=>i===pos?current:{trap:false,open:false,flag:false,type:''});
+ // Keep the current cell's exploration state when the guardian or descent moves.
+ if(s.floor===6&&pos!==s.boss&&(current.type==='boss'||current.type==='down'))current.type=pos===s.start?'stairs':'';
  if(s.start!==pos)s.cells[s.start].type='stairs';
  s.cells[s.boss].type=s.floor<MAX_FLOOR&&(s.guardiansDefeated||[]).includes(s.floor)?'down':'boss';
  placeFloorTraps(indices);
@@ -179,7 +182,7 @@ function advanceEnemyGroups(){
 function encounterRate(i,wasOpen,action='forward'){return (wasOpen ? .095+num(i)*.005 : .16)+(['strafeLeft','strafeRight'].includes(action) ? .01 : 0)}
 function rollInitiative(action='forward',boss=false){if(boss)return 'normal';let r=Math.random(),enemyChance=action==='back' ? .12 : .10;if(r<enemyChance)return s.watchful?'normal':'enemy';return r<enemyChance+.10?'party':'normal'}
 function encounter(i,unexplored=false,action='forward'){let boss=s.cells[i].type==='boss',formation=monsterFormation(boss),units=[];for(let [row,id] of formation.entries()){let [min,max]=enemyDefinition(id).groupSize,n=min+(Math.random()*(max-min+1)|0);for(let j=0;j<n;j++)units.push({...makeEnemy(id,units.length),row})}resetCommandEntry();s.attackRows=s.members.map(()=>0);s.dispelRows=s.members.map(()=>null);s.enemy={dataVersion:1,flagEffect:flagEffect(),weaponEffects:snapshotWeaponEffects(i),boss,chestBattle:unexplored,lootMonsterId:formation[0],lootGold:0,units,target:0,escapeTo:s.previousPos??s.start,initiative:rollInitiative(action,boss)};initEnemySpellState();recordLibraryEncounter(s.enemy);identifyEnemies();let message={normal:'敵が現れた！',enemy:'敵の奇襲！',party:'敵はまだ気づいていない！'}[s.enemy.initiative];log(message,{encounter:true});if(s.enemy.flagEffect.bad)log('誤った旗がパーティーを惑わせた！');if(s.enemy.initiative==='enemy'){s.enemy.initiative='normal';enemyTurn(s.members.map(()=>'fight'))}}
-// A legacy up staircase can share the center with the new guardian after a reroll.
+// A legacy up staircase can share a cell with the new guardian after a reroll.
 // Keep the way back available after declining the fight or the descent.
 function sharedStairs(){return s.floor===6&&s.pos===s.start&&s.pos===s.boss}
 function offerAscent(){s.pendingStairs=true;log(s.floor===1?'町に移動しますか？':`地下${s.floor-1}階に移動しますか？`)}
@@ -1240,7 +1243,7 @@ function enterFloor(next,{keepLog}={}){
 function placeElevator(exclude=-1){if(!s.elevatorFloors.includes(s.floor))return;
  // Already generated 6F saves without walls retain the original placement pool.
  const hasRoom=s.floor===6&&s.cells.some(isWall);
- const eligible=i=>{const c=s.cells[i];return c&&c.type===''&&!c.trap&&!c.chest&&!c.fountain&&(!hasRoom||chebyshevDistance(i,s.boss)>2)&&!s.corpses.some(x=>x.floor===s.floor&&x.cell===i)&&i!==s.pos&&i!==s.start&&i!==s.boss};let pool=s.cells.map((_,i)=>i).filter(i=>eligible(i));if(s.floor===1)pool=pool.filter(i=>Math.max(Math.abs(i%size()-s.start%size()),Math.abs((i/size()|0)-(s.start/size()|0)))<=2);// If exclusion leaves no candidate after the floor distance limit, keep the legacy pool so the elevator is not lost.
+ const eligible=i=>{const c=s.cells[i];return c&&c.type===''&&!c.trap&&!c.chest&&!c.fountain&&(!hasRoom||floor6RoomDistance(i)>2)&&!s.corpses.some(x=>x.floor===s.floor&&x.cell===i)&&i!==s.pos&&i!==s.start&&i!==s.boss};let pool=s.cells.map((_,i)=>i).filter(i=>eligible(i));if(s.floor===1)pool=pool.filter(i=>Math.max(Math.abs(i%size()-s.start%size()),Math.abs((i/size()|0)-(s.start/size()|0)))<=2);// If exclusion leaves no candidate after the floor distance limit, keep the legacy pool so the elevator is not lost.
 const filtered=pool.filter(i=>i!==exclude);if(filtered.length)pool=filtered;if(!pool.length)return;const i=pool[Math.random()*pool.length|0];s.cells[i].type='elevator';s.cells[i].open=false;}
 function checkElevatorUnlock(exclude=-1){if(s.elevatorFloors.includes(s.floor)||s.cells.some(c=>!c.open&&explorable(c)))return;s.elevatorFloors.push(s.floor);s.elevatorFloors.sort((a,b)=>a-b);placeElevator(exclude);const msg=s.floor===1?'昇降機が使えるようになった！ 昇降機（E）から解放した階へ移動できます。':`地下${s.floor}階に昇降機が止まるようになった。`;log(msg);s.elevatorNotice=msg;}
 function travelElevator(n){

@@ -7,6 +7,7 @@ const cells = Array.from({length:144}, (_,i)=>i);
 const distance = i => Math.max(Math.abs(i%12-6),Math.abs(Math.floor(i/12)-6));
 const ring = cells.filter(i=>distance(i)===2);
 const doors = [54,102,76,80];
+const guardianCells = [66,90,77,79];
 
 function setup() {
   const g = game(null, seededRandom(175));
@@ -19,8 +20,9 @@ function setup() {
 
 function checkRoom(g, defeated) {
   const {cells:board,start,boss,pos} = read(g,'s');
-  assert.equal(boss,78);
+  assert(guardianCells.includes(boss));
   assert.equal(board[boss].type,defeated?'down':'boss');
+  assert.equal(board.filter(c=>c.type==='boss'||c.type==='down').length,1);
   assert.equal(board[start].type,'stairs');
   assert(distance(start)>2);
   assert(g.run('chebyshevDistance(s.start,s.boss)>2'));
@@ -37,22 +39,29 @@ function checkRoom(g, defeated) {
       if(i!==boss)assert.equal(board[i].type,ring.includes(i)&&i!==openings[0]?'wall':'');
     } else assert.notEqual(board[i].type,'wall');
   }
-  return openings[0];
+  return {door:openings[0],boss};
 }
 
 {
   const g = game(null,seededRandom(175));
   const freshDoors = new Set(), rerolledDoors = new Set();
+  const freshGuardians = new Set(), rerolledGuardians = new Set();
   g.run('s.elevatorFloors=[6]');
   for(let n=0;n<48;n++) {
     const defeated=n%2===1;
     g.run(`s.guardiansDefeated=${defeated?'[6]':'[]'};fresh(6)`);
-    freshDoors.add(checkRoom(g,defeated));
+    const fresh = checkRoom(g,defeated);
+    freshDoors.add(fresh.door);
+    freshGuardians.add(fresh.boss);
     g.run("s.pos=s.cells.findIndex((c,i)=>!c.trap&&!c.type&&i<48); s.cells[s.pos].open=true; reloadFloor()");
-    rerolledDoors.add(checkRoom(g,defeated));
+    const rerolled = checkRoom(g,defeated);
+    rerolledDoors.add(rerolled.door);
+    rerolledGuardians.add(rerolled.boss);
   }
   assert.deepEqual(freshDoors,new Set(doors));
   assert.deepEqual(rerolledDoors,new Set(doors));
+  assert.deepEqual(freshGuardians,new Set(guardianCells));
+  assert.deepEqual(rerolledGuardians,new Set(guardianCells));
   for(const floor of [1,2,3,4,5,7,8,9,10]) {
     g.run(`fresh(${floor})`);
     assert(!g.run("s.cells.some(c=>c.type==='wall')"));
@@ -73,43 +82,45 @@ console.log('PASS 175 room perimeter, four doors, guardian, traps, start, elevat
     [54,...ring.filter(i=>i!==54&&i!==80)]);
   assert.equal(g.run('s.cells.filter(c=>c.trap).length'),27);
   g.drain();
-  g.run('s.pos=78; s.cells[78].type=""; s.cells[78].open=true; reloadFloor()');
-  assert.deepEqual(read(g,'[s.pos,s.boss,s.cells[78].type,s.pendingBoss,s.pendingStairs,s.enemy]'),
-    [78,78,'boss',null,false,null]);
+  g.run('s.pos=79; s.cells[79].open=true; reloadFloor()');
+  assert.deepEqual(read(g,'[s.pos,s.boss,s.cells[79].type,s.pendingBoss,s.pendingStairs,s.enemy]'),
+    [79,79,'boss',null,false,null]);
   g.drain();
   g.run("move('forward')");g.drain();
   g.run("move('back')");g.drain();
-  assert.deepEqual(read(g,'s.pendingBoss'),{previous:79});
+  assert.deepEqual(read(g,'s.pendingBoss'),{previous:80});
   g.run('answerBoss(true)');g.drain();
   assert(g.run('s.enemy.boss'));
   g.run('for(const e of s.enemy.units){e.hp=0;e.rewarded=true} finishMonsterBattle()');
-  assert.deepEqual(read(g,'[s.cells[78].type,s.pendingStairs]'),['down','down']);
+  assert.deepEqual(read(g,'[s.cells[79].type,s.pendingStairs]'),['down','down']);
   g.drain();
   g.run('answerStairs(false)');g.drain();
   g.run('reloadFloor()');g.drain();
-  assert.deepEqual(read(g,'[s.pos,s.boss,s.cells[78].type,s.pendingBoss,s.pendingStairs]'),[78,78,'down',null,false]);
+  assert.deepEqual(read(g,'[s.pos,s.boss,s.cells[79].type,s.pendingBoss,s.pendingStairs]'),[79,79,'down',null,false]);
   g.run("move('forward')");g.drain();
   g.run("move('back')");g.drain();
   g.run('answerStairs(true)');
   assert.equal(g.run('s.floor'),7);
 }
-console.log('PASS 175 reroll on old doorway and center, guardian on re-entry, victory and travel to 7F');
+console.log('PASS 175 reroll on old doorway and drawn guardian cell, guardian on re-entry, victory and travel to 7F');
 
-for(const start of [52,65,78]) {
+for(const [start,defeated] of [[52,false],[65,false],[78,false],[79,false],[79,true]]) {
   const old = setup();
   old.run(`for(const c of s.cells){c.type='';c.open=false}
-    s.start=s.pos=${start};s.boss=143;s.cells[143].type='boss';
+    s.start=s.pos=${start};s.boss=143;s.cells[143].type=${defeated?"'down'":"'boss'"};
+    s.guardiansDefeated=${defeated?'[6]':'[]'};s.relic=${defeated};
     Object.assign(s.cells[s.pos],{type:'stairs',open:true});save()`);
   const g = game(save(old),()=>.99);
   assert.deepEqual(read(g,'s.cells'),read(old,'s.cells'));
   g.run('reloadFloor()');g.drain();
-  assert.deepEqual(read(g,'[s.start,s.pos,s.boss,s.cells[s.pos].type,s.pendingBoss]'),
-    [start,start,78,start===78?'boss':'stairs',null]);
+  const type=start===79?(defeated?'down':'boss'):'stairs';
+  assert.deepEqual(read(g,'[s.start,s.pos,s.boss,s.cells[s.pos].type,s.pendingBoss,s.pendingStairs]'),
+    [start,start,79,type,null,false]);
   assert.equal(g.run("s.cells.filter(c=>c.type==='wall').length"),start===52?14:15);
-  if(start===78) {
-    g.run('cell(79)');g.drain();
+  if(start===79) {
     g.run('cell(78)');g.drain();
-    g.run('answerBoss(false)');g.drain();
+    g.run('cell(79)');g.drain();
+    g.run(defeated?'answerStairs(false)':'answerBoss(false)');g.drain();
     assert.equal(g.run('s.pendingStairs'),true);
     g.run('answerStairs(true)');
     assert.equal(g.run('s.floor'),5);
@@ -117,7 +128,23 @@ for(const start of [52,65,78]) {
   g.run('fresh(6)');
   assert(distance(g.run('s.start'))>2);
 }
-console.log('PASS 175 wall-free legacy save and preserved up stairs on the ring, inside and at the center');
+console.log('PASS 175 wall-free legacy save and preserved ascent on the ring, inside and on a shared cell');
+
+for(const [position,shared,defeated] of [[78,false,false],[79,false,true],[79,true,true]]) {
+  const old = setup();
+  const type=defeated?'down':'boss';
+  old.run(`s.cells[s.boss].type='';s.boss=s.pos=${position};
+    s.cells[s.boss]={type:'${type}',open:true,trap:false,flag:false,spent:true};
+    s.guardiansDefeated=${defeated?'[6]':'[]'};s.relic=${defeated};
+    if(${shared}){s.cells[s.start].type='';s.start=s.pos}save()`);
+  const g = game(save(old),()=>0);
+  assert.deepEqual(read(g,'[s.boss,s.cells[s.pos].type]'),[position,type]);
+  g.run('reloadFloor()');g.drain();
+  assert.deepEqual(read(g,'[s.pos,s.boss,s.cells[s.pos].type,s.cells[s.pos].open,s.cells[s.pos].spent,s.pendingBoss,s.pendingStairs,s.enemy]'),
+    [position,66,shared?'stairs':'',true,true,null,false,null]);
+  assert.deepEqual(read(g,"s.cells.flatMap((c,i)=>c.type==='boss'||c.type==='down'?[i]:[])"),[66]);
+}
+console.log('PASS 175 reroll moves the old guardian or descent off the current cell and restores a shared ascent');
 
 function button(g,i) {
   return g.run("$('#board').innerHTML").split('</button>').find(b=>b.includes(`data-i="${i}"`));

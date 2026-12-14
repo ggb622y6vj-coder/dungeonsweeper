@@ -71,18 +71,23 @@ console.log('PASS 173 wrapped traps, flags, headlight, saved floor, weapon snaps
 
 {
   const g = game(null, () => .5);
-  // 175 fixes the guardian at (6,6). Sample every legal start instead,
-  // including all four corners, with traps drawn from both ends of the pool.
-  const expected = Array.from({length:144}, (_,i)=>i).filter(i=>{
-    const x=Math.abs(i%12-6), y=Math.abs(Math.floor(i/12)-6);
-    return Math.max(Math.min(x,12-x),Math.min(y,12-y))>2;
-  });
-  for (const [k,start] of expected.entries()) {
-    const roll=(k+.5)/expected.length;
-    g.run(`var rolls=[${roll},0]; Math.random=()=>rolls.shift()??${k%2 ? .999 : 0}; fresh(6)`);
-    for (const stage of ['fresh','reloadFloor']) {
-      if (stage==='reloadFloor') g.run(`rolls=[${roll}]; reloadFloor()`);
-      assert.deepEqual(read(g, '[s.start,s.boss,num(s.start),s.cells.filter(c=>c.trap).length]'), [start,78,0,27], stage);
+  // Sample every legal start for each guardian, including all four corners,
+  // with traps drawn from both ends of the pool.
+  function wrappedDistance(i,j) {
+    const x=Math.abs(i%12-j%12), y=Math.abs(Math.floor(i/12)-Math.floor(j/12));
+    return Math.max(Math.min(x,12-x),Math.min(y,12-y));
+  }
+  for (const [index,boss] of [66,90,77,79].entries()) {
+    const guardianRoll=(index+.5)/4;
+    const expected = Array.from({length:144}, (_,i)=>i)
+      .filter(i=>wrappedDistance(i,78)>2&&wrappedDistance(i,boss)>2);
+    for (const [k,start] of expected.entries()) {
+      const startRoll=(k+.5)/expected.length;
+      g.run(`var rolls=[${guardianRoll},${startRoll},0]; Math.random=()=>rolls.shift()??${k%2 ? .999 : 0}; fresh(6)`);
+      for (const stage of ['fresh','reloadFloor']) {
+        if (stage==='reloadFloor') g.run(`rolls=[${guardianRoll}]; reloadFloor()`);
+        assert.deepEqual(read(g, '[s.start,s.boss,num(s.start),s.cells.filter(c=>c.trap).length]'), [start,boss,0,27], stage);
+      }
     }
   }
   // Away from the stairs, only the current cell gets a safe neighborhood.
