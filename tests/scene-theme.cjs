@@ -26,7 +26,8 @@ for(const [floor,band,colors] of bands){
  g.run('s.cells[target(1)].flag=false');
 }
 g.run("s.area='town';render()");assert.equal(g.run('currentFloorTheme'),'green');
-assert.equal(g.run('face(-1).fill'),'#202722');
+assert.deepEqual(JSON.parse(g.run('JSON.stringify(face(-1))')),
+ {wall:true,fill:'#2d382d',label:'壁',symbol:'',sub:''});
 assert.equal(g.run('face(target()).color'),'#e8d2a2');
 console.log('PASS scene palettes, green compatibility, semantic number and flag colors');
 

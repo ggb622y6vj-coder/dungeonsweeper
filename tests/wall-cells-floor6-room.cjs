@@ -135,14 +135,14 @@ function button(g,i) {
   assert.match(button(g,102),/未探索/);
   g.run("move('right');move('right')");
   assert.match(g.run("$('#scene').innerHTML"),/正面：壁.*wall-face/s);
-  for(const i of [101,102,103])assert.match(button(g,i),/cell wall.*壁/);
+  for(const i of [101,102,103])assert.match(button(g,i),/cell wall.*aria-label="\d+行\d+列 壁"><span class="cell-number" style=""><\/span>$/);
   assert.match(button(g,100),/未探索/);
   g.run("$('#frontflag').onclick()");g.drain();
   assert.equal(g.run('s.logs[0]'),'壁には旗を立てられない。');
   assert.equal(g.run('s.cells[102].flag'),false);
   g.run("move('left');move('left');rememberFloor();save()");
   const resumed=game(save(g),()=>.99);
-  for(const i of [101,102,103])assert.match(button(resumed,i),/cell wall.*壁/);
+  for(const i of [101,102,103])assert.match(button(resumed,i),/cell wall.*aria-label="\d+行\d+列 壁"><span class="cell-number" style=""><\/span>$/);
   assert(g.run("s.floors[6].cells[102].wallSeen&&!s.cells[102].open"));
   g.run('s.ailments[0].poison=true; s.milwaSteps=6; s.previousPos=89; Math.random=()=>{throw Error("unexpected roll")}');
   const before = read(g,'[s.hp,s.previousPos,s.pos,s.milwaSteps,s.enemy]');

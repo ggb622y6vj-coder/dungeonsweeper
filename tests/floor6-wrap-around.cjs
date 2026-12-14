@@ -101,7 +101,8 @@ console.log('PASS 173 wrapped guardian exclusion and safe cells on fresh and rel
       move('forward')`);
     g.drain();
     assert.deepEqual(read(g, '[s.pos,target(),target(-1),...diagonalSight(),num(0),face(target()).label,s.logs[0]]'),
-      [0,-1,-1,-1,-1,1,'外壁','外壁が行く手を塞いでいる。'], `${floor}F`);
+      [0,-1,-1,-1,-1,1,'壁','外壁が行く手を塞いでいる。'], `${floor}F`);
+    assert.match(g.run("$('#scene').innerHTML"),/正面：壁 、左：壁 .*class="wall-face"[^>]*><path d="M200 150H440/s, `${floor}F`);
   }
 }
 console.log('PASS 173 unchanged corner numbers, sight and wall log on all other floors');
