@@ -19,10 +19,10 @@ function checkCircle(board, radius, frame = 'zoneframe') {
     const x = index%12, y = Math.floor(index/12);
     const expected = [];
     if (inside(x,y)) {
-      if (!inside(x,y-1)) expected.push(frame+'-top');
-      if (!inside(x+1,y)) expected.push(frame+'-right');
-      if (!inside(x,y+1)) expected.push(frame+'-bottom');
-      if (!inside(x-1,y)) expected.push(frame+'-left');
+      if (y>0 && !inside(x,y-1)) expected.push(frame+'-top');
+      if (x<11 && !inside(x+1,y)) expected.push(frame+'-right');
+      if (y<11 && !inside(x,y+1)) expected.push(frame+'-bottom');
+      if (x>0 && !inside(x-1,y)) expected.push(frame+'-left');
       if (expected.length) expected.unshift(frame);
     }
     assert.deepEqual(classes.split(' ').filter(c => c.includes('frame')).sort(), expected.sort(),

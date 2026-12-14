@@ -948,11 +948,12 @@ function setPlayerPosition(pos){
 function mapZoneFrame(i,n,frame,radius){
  const x=i%n,y=Math.floor(i/n);
  if(!inMapBlindZone(x,y,n,radius))return '';
+ const wrap=wrapsFloor();
  let edges='';
- if(!inMapBlindZone(x,y-1,n,radius))edges+=` ${frame}-top`;
- if(!inMapBlindZone(x+1,y,n,radius))edges+=` ${frame}-right`;
- if(!inMapBlindZone(x,y+1,n,radius))edges+=` ${frame}-bottom`;
- if(!inMapBlindZone(x-1,y,n,radius))edges+=` ${frame}-left`;
+ if((!wrap||y>0)&&!inMapBlindZone(x,y-1,n,radius))edges+=` ${frame}-top`;
+ if((!wrap||x<n-1)&&!inMapBlindZone(x+1,y,n,radius))edges+=` ${frame}-right`;
+ if((!wrap||y<n-1)&&!inMapBlindZone(x,y+1,n,radius))edges+=` ${frame}-bottom`;
+ if((!wrap||x>0)&&!inMapBlindZone(x-1,y,n,radius))edges+=` ${frame}-left`;
  return edges?` ${frame}${edges}`:'';
 }
 function floor5ZoneFrame(i){
