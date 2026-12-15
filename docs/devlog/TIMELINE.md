@@ -213,3 +213,4 @@
 | 175 | 2026-12-14 | 壁マスと6F中央の小部屋を追加。守護者を中央に固定し、再抽選では現在地を優先する（Amendment 1） | cca9305 | [spec](specs/175-wall-cells-floor6-room.md) | [実施](reports/175.md) |
 | 176 | 2026-12-14 | 再抽選で現在地に残る旧守護者マス・下り階段を全階で整理し、重複を解消 | df2868a | [spec](specs/176-reload-duplicate-down-stairs.md) | [実施](reports/176.md) |
 | 177 | 2026-12-15 | 6Fの「地図が反応しないゾーン」の中間2段階を半径3と1.5に縮小 | ae3005d | [spec](specs/177-floor6-blind-zone-radius.md) | [実施](reports/177.md) |
+| 178 | 2026-12-15 | NotionモンスターDBの随伴設定8件を反映 | 未コミット | [spec](specs/178-notion-monster-partners.md) | [実施](reports/178.md) |

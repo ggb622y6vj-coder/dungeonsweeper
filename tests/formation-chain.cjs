@@ -69,7 +69,7 @@ check(9, ['succubus', .49, 'ganyu', .5], ['succubus', 'lich', 'ganyu']);
 check(1, ['ameba', .49], ['ameba', 'slime']);
 check(4, ['virusbat', .59, .3], ['virusbat', 'armorant']);
 check(6, ['namakubi2', .999, .8], ['namakubi2', 'darkelf']);
-check(7, ['namakubi2', 'gasdragon', 'gasdragon', 'gasdragon'], ['namakubi2', 'gasdragon', 'gasdragon', 'gasdragon']);
+check(7, ['namakubi2', 'gasdragon', .299999, .399999], ['namakubi2', 'gasdragon', 'crawler', 'crawler']);
 check(6, ['fungus', .49, 'stonegiant', .4], ['fungus', 'rafflesia', 'stonegiant']);
 check(4, ['poltergeist', .599999, .4], ['poltergeist', 'kitousha3']);
 check(4, ['poltergeist', .6], ['poltergeist']);

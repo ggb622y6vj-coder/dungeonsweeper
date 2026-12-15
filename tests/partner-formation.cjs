@@ -35,9 +35,12 @@ const configured = [
   ['namakubi2', 'darkelf', 1],
   ['chimera', 'warbear', .6], ['darkknight', 'darkelf', .3], ['wraith', 'darkknight', .6],
   ['kitousha', 'orc', .5], ['kitousha2', 'terror', .6], ['kitousha3', 'gargoyle', .4],
+  ['warbear', 'rafflesia', .3], ['ninjachief', 'hellhound', .3], ['hellhound', 'minotaur', .3],
+  ['crawler', 'crawler', .4], ['deathmage', 'fleshgolem', .4], ['minotaur', 'fleshgolem', .3],
+  ['fleshgolem', 'crawler', .5], ['gasdragon', 'crawler', .3],
 ];
-assert.equal(new Set(configured.map(([id]) => id)).size, 69);
-assert.equal(enemies.filter(d => !d.partnerId).length, 45);
+assert.equal(new Set(configured.map(([id]) => id)).size, 77);
+assert.equal(enemies.filter(d => !d.partnerId).length, 37);
 for (const d of enemies) {
   const entry = configured.find(([id]) => id === d.id);
   assert.deepEqual([d.partnerId, d.partnerRate], entry ? entry.slice(1) : [null, 0], d.id);

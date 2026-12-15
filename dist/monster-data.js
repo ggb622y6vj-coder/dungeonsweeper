@@ -3286,8 +3286,8 @@ const ENEMIES=[
     "mageSpellLevel": 0,
     "priestSpellLevel": 0,
     "spell": 0.0,
-    "partnerId": null,
-    "partnerRate": 0.0
+    "partnerId": "crawler",
+    "partnerRate": 0.3
   },
   {
     "id": "minotaur",
@@ -3339,8 +3339,8 @@ const ENEMIES=[
     "mageSpellLevel": 0,
     "priestSpellLevel": 0,
     "spell": 0.0,
-    "partnerId": null,
-    "partnerRate": 0.0
+    "partnerId": "fleshgolem",
+    "partnerRate": 0.3
   },
   {
     "id": "fleshgolem",
@@ -3393,8 +3393,8 @@ const ENEMIES=[
     "mageSpellLevel": 0,
     "priestSpellLevel": 0,
     "spell": 0.0,
-    "partnerId": null,
-    "partnerRate": 0.0
+    "partnerId": "crawler",
+    "partnerRate": 0.5
   },
   {
     "id": "ninjachief",
@@ -3446,8 +3446,8 @@ const ENEMIES=[
     "mageSpellLevel": 0,
     "priestSpellLevel": 0,
     "spell": 0.0,
-    "partnerId": null,
-    "partnerRate": 0.0
+    "partnerId": "hellhound",
+    "partnerRate": 0.3
   },
   {
     "id": "deathmage",
@@ -3499,8 +3499,8 @@ const ENEMIES=[
     "mageSpellLevel": 7,
     "priestSpellLevel": 0,
     "spell": 0.5,
-    "partnerId": null,
-    "partnerRate": 0.0
+    "partnerId": "fleshgolem",
+    "partnerRate": 0.4
   },
   {
     "id": "hellhound",
@@ -3565,8 +3565,8 @@ const ENEMIES=[
     "mageSpellLevel": 0,
     "priestSpellLevel": 0,
     "spell": 0.0,
-    "partnerId": null,
-    "partnerRate": 0.0
+    "partnerId": "minotaur",
+    "partnerRate": 0.3
   },
   {
     "id": "crawler",
@@ -3623,8 +3623,8 @@ const ENEMIES=[
     "mageSpellLevel": 0,
     "priestSpellLevel": 0,
     "spell": 0.0,
-    "partnerId": null,
-    "partnerRate": 0.0
+    "partnerId": "crawler",
+    "partnerRate": 0.4
   },
   {
     "id": "ettin",
@@ -6243,8 +6243,8 @@ const ENEMIES=[
     "mageSpellLevel": 0,
     "priestSpellLevel": 0,
     "spell": 0.0,
-    "partnerId": null,
-    "partnerRate": 0.0
+    "partnerId": "rafflesia",
+    "partnerRate": 0.3
   },
   {
     "id": "kitousha",
