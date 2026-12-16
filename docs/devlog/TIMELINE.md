@@ -214,4 +214,4 @@
 | 176 | 2026-12-14 | 再抽選で現在地に残る旧守護者マス・下り階段を全階で整理し、重複を解消 | df2868a | [spec](specs/176-reload-duplicate-down-stairs.md) | [実施](reports/176.md) |
 | 177 | 2026-12-15 | 6Fの「地図が反応しないゾーン」の中間2段階を半径3と1.5に縮小 | ae3005d | [spec](specs/177-floor6-blind-zone-radius.md) | [実施](reports/177.md) |
 | 178 | 2026-12-15 | NotionモンスターDBの随伴設定8件を反映 | b8cb77e | [spec](specs/178-notion-monster-partners.md) | [実施](reports/178.md) |
-| 179 | 2026-12-16 | 命の泉のアイコン「✚」を設定し、7F・9Fにも出現させる | 未コミット | [spec](specs/179-fountain-icon-floors7-9.md) | [実施](reports/179.md) |
+| 179 | 2026-12-16 | 命の泉のアイコン「✚」を設定し、7F・9Fにも出現させる | 6690149 | [spec](specs/179-fountain-icon-floors7-9.md) | [実施](reports/179.md) |
