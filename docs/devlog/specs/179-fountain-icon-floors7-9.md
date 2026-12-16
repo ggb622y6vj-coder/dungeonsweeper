@@ -33,3 +33,7 @@
 - docs/devlog/reports/179.md を新規作成し、docs/devlog/TIMELINE.md に行を追加する（コミットハッシュは「未コミット」。Muse が統合時に記入する）。
 - コミットと push はしない。変更は作業ツリーに残す。MANIFEST.sha256 の再生成もしない。
 - SPECIFICATION.md、README.md、docs/HANDOFF.md は変更しない。
+
+## Amendment 1（2026-12-16）
+
+ブラウザテスト `tests/floor5-browser.py` が、命の泉のマスに立ったときの現在地表示を数字「0」で固定していた。指示書179で現在地でも「✚」を表示するようになったため、この期待値を「✚」に更新する。あわせて、泉を使った後に数字「0」へ戻ることも同じテストで確認する形にしてよい。他の期待値は変えない。

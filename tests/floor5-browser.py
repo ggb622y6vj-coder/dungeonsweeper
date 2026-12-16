@@ -71,11 +71,12 @@ with sync_playwright() as p:
         assert page.evaluate('s.pos === 77 && s.pendingFountain && !s.enemy')
         assert page.locator('[data-action="forward"]').is_disabled()
         assert board.locator('.cell.blind').count() == 0
-        assert board.locator('.cell.here .cell-number').text_content() == '0'
+        assert board.locator('.cell.here .cell-number').text_content() == '✚'
         fountain.get_by_role('button', name='HPを全回復').click()
         fountain.wait_for(state='hidden')
         page.wait_for_function('!logBusy()')
         assert page.evaluate('!s.pendingFountain && s.cells[77].fountain === false && idle()')
+        assert board.locator('.cell.here .cell-number').text_content() == '0'
         assert page.evaluate('s.hp') == page.evaluate('s.members.map(m => m.maxHP)')
         assert page.evaluate('s.logs[0]') == '命の泉の力で、全員のHPが全回復した！'
         assert not errors, errors

@@ -142,3 +142,70 @@ for (const [from,route] of [[4,'descendPitfall'],[6,'ascendRise']]) {
                    [5,true,true,false,false]);
 }
 console.log('PASS 148 floor snapshot round trip and legacy 5F without zones or fountain');
+
+{
+  const g = game(null, () => .5);
+  for (const floor of [1, 2, 3, 4, 6, 7, 8, 9, 10]) {
+    g.run(`fresh(${floor})`);
+    const fountains = json(g, 's.cells.flatMap((c,i) => c.fountain ? [i] : [])');
+    if (floor === 7 || floor === 9) {
+      const eligible = json(g, "s.cells.flatMap((c,i) => !c.trap && c.type === '' && num(i) === 0 ? [i] : [])");
+      assert.ok(eligible.length > 0);
+      assert.deepEqual(fountains, [eligible[Math.floor(eligible.length / 2)]]);
+      assert.equal(g.run('s.floorZones ?? null'), null);
+
+      g.run(`setPlayerPosition(${fountains[0]}); reloadFloor()`);
+      assert.deepEqual(json(g, 's.cells.flatMap((c,i) => c.fountain ? [i] : [])'), fountains);
+      g.run('setPlayerPosition(s.boss); reloadFloor()');
+      assert.equal(g.run('s.cells.some(c => c.fountain)'), false);
+    } else {
+      assert.deepEqual(fountains, []);
+    }
+  }
+  g.run('num = () => 1');
+  for (const floor of [7, 9]) {
+    g.run(`fresh(${floor})`);
+    assert.equal(g.run('s.cells.some(c => c.fountain)'), false);
+  }
+}
+console.log('PASS 179 fountain placement on 7F/9F, other floors, no candidates and reroll');
+
+{
+  const g = game(null, () => .5);
+  g.run(`
+    const recruit = generateRecruit('冒険者',1);
+    registerRecruit(recruit);
+    changeRecruitParty(recruit.members.id,true);
+    fresh(7);
+    const spring = s.cells.findIndex(c => c.fountain);
+    const origin = around(spring).find(i => adjacent(i,spring));
+    setPlayerPosition(origin);
+    const front = [0,1,2,3].find(dir => { s.dir = dir; return target() === spring });
+    render();
+  `);
+  const spring = g.run('spring');
+  const mapCell = () => g.run("$('#board').innerHTML").match(new RegExp(`data-i="${spring}"[^]*?</button>`))[0];
+  const scene = () => g.run("$('#scene').innerHTML");
+  assert.doesNotMatch(mapCell(), /✚|命の泉/);
+  assert.doesNotMatch(scene(), /✚/);
+
+  g.run('cell(spring)');
+  g.drain();
+  assert.match(mapCell(), /aria-label="[^"]*現在地 命の泉[^"]*"/);
+  assert.match(mapCell(), /class="cell-number"[^>]*>✚<\/span>/);
+  g.run("$('#fountainskip').onclick(); setPlayerPosition(origin)");
+  for (const [turn, x] of [[0, 320], [1, 96], [3, 544]]) {
+    g.run(`s.dir = (front + ${turn}) % 4; render()`);
+    assert.match(scene(), new RegExp(`<text x="${x}" y="209"[^>]*>✚</text>`));
+    assert.match(mapCell(), /class="cell-number"[^>]*>✚<\/span>/);
+  }
+
+  g.run("cell(spring); $('#fountainhp').onclick()");
+  g.drain();
+  assert.doesNotMatch(mapCell(), /✚|命の泉/);
+  assert.match(mapCell(), /class="cell-number"[^>]*>0<\/span>/);
+  g.run('setPlayerPosition(origin); s.dir = front; render()');
+  assert.doesNotMatch(scene(), /✚/);
+  assert.match(scene(), /<text x="320" y="209"[^>]*>0<\/text>/);
+}
+console.log('PASS 179 fountain map icon, accessible label and first-person panels before and after use');
