@@ -215,4 +215,4 @@
 | 177 | 2026-12-15 | 6Fの「地図が反応しないゾーン」の中間2段階を半径3と1.5に縮小 | ae3005d | [spec](specs/177-floor6-blind-zone-radius.md) | [実施](reports/177.md) |
 | 178 | 2026-12-15 | NotionモンスターDBの随伴設定8件を反映 | b8cb77e | [spec](specs/178-notion-monster-partners.md) | [実施](reports/178.md) |
 | 179 | 2026-12-16 | 命の泉のアイコン「✚」を設定し、7F・9Fにも出現させる | 6690149 | [spec](specs/179-fountain-icon-floors7-9.md) | [実施](reports/179.md) |
-| 180 | 2026-12-17 | 5F・7F・9Fの生成時に命の泉の抽選から遺体のマスを除外 | 未コミット | [spec](specs/180-fountain-exclude-corpse.md) | [実施](reports/180.md) |
+| 180 | 2026-12-17 | 5F・7F・9Fの生成時に命の泉の抽選から遺体のマスを除外 | 44199d3 | [spec](specs/180-fountain-exclude-corpse.md) | [実施](reports/180.md) |
