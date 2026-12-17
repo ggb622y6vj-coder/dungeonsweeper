@@ -81,7 +81,7 @@ function fresh(floor=1,{settledPosition=true,initialLog='迷宮に到着。守�
   s.floorZones=Array.from({length:4},()=>outcomes[Math.floor(Math.random()*4)]);
  }
  if(floor===5||floor===7||floor===9){
-  const eligible=s.cells.filter((c,i)=>!c.trap&&c.type===''&&num(i)===0);
+  const eligible=s.cells.filter((c,i)=>!c.trap&&c.type===''&&num(i)===0&&!s.corpses.some(x=>x.floor===s.floor&&x.cell===i));
   if(eligible.length)eligible[Math.floor(Math.random()*eligible.length)].fountain=true;
  }
  render({settledPosition})}

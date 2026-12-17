@@ -209,3 +209,23 @@ console.log('PASS 179 fountain placement on 7F/9F, other floors, no candidates a
   assert.match(scene(), /<text x="320" y="209"[^>]*>0<\/text>/);
 }
 console.log('PASS 179 fountain map icon, accessible label and first-person panels before and after use');
+
+{
+  const g = game(null, () => .5);
+  for (const floor of [5, 7, 9]) {
+    for (const roll of [0, .5, .999]) {
+      g.run(`Math.random = () => ${roll}; s.corpses = []; fresh(${floor})`);
+      // Reuse the same roll so the legacy lottery would pick the corpse cell.
+      const cell = g.run('s.cells.findIndex(c => c.fountain)');
+      const context = `${floor}F (roll ${roll})`;
+      assert.ok(cell >= 0, context);
+      g.run(`s.corpses = [{floor: ${floor}, cell: ${cell}, records: [], gold: 0}]; fresh(${floor})`);
+      assert.equal(g.run('s.corpses[0].cell'), cell, context);
+      assert.equal(g.run(`!s.cells[${cell}].trap && s.cells[${cell}].type === '' && num(${cell}) === 0`), true, context);
+      const fountains = json(g, 's.cells.flatMap((c,i) => c.fountain ? [i] : [])');
+      assert.equal(fountains.length, 1, context);
+      assert.notEqual(fountains[0], cell, context);
+    }
+  }
+}
+console.log('PASS 180 fountain placement excludes corpse cells on 5F/7F/9F');
