@@ -1069,6 +1069,7 @@ cef7f808b9355e6eb415e0f462e646244f8882e07ed830e9ba8a1b916e9073e5  docs/devlog/sp
 1a643867a4826eddc60ea7f47e791b120dd7320735fdef1cac3d8555369a2e5f  docs/devlog/specs/177-floor6-blind-zone-radius.md
 f67934239556ae2ae264a544195943576870347590df6119bc38d1fbd08d42d3  docs/devlog/specs/178-notion-monster-partners.md
 ee5db9b16c6ae742e181a16744f50c6b6f35a64e2befe9e32e610d7b6ef48796  docs/devlog/specs/179-fountain-icon-floors7-9.md
+69ad9cf6c5579899cfab0ed7ac7a626cb10b29b120e9a31cd03e52de6fae7902  docs/devlog/specs/180-fountain-exclude-corpse.md
 0735aee3e2e172d7cbe8e5531ed4f15d6d314d6567e33a6a25b219839e13afa6  scripts/compile-monsters.py
 8adabfa31b9775880a5b052c2be887b139e1e2c26b5dd6d3dfe86b691ac700e4  scripts/sim/combat.cjs
 da99f4027b88ba05976f0f9485b4c927c67e677896702aac3fa9db1552acf8e1  scripts/sim/compare-enemy-spells.cjs
