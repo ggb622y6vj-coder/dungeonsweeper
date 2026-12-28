@@ -49,8 +49,9 @@ function checkCircle(board, radius, frame = 'zoneframe') {
   const logs = g.run('JSON.stringify(s.logs)');
   // 117 safe cells on a legacy floor. Disarming three traps makes each exact cutoff reachable.
   for (const [total, stages] of [
-    [117, [[11,Infinity],[12,6],[35,6],[36,3],[58,3],[59,1.5],[93,1.5],[94,0]]],
-    [120, [[11,Infinity],[12,6],[35,6],[36,3],[59,3],[60,1.5],[95,1.5],[96,0],[120,0]]],
+    // 181: cutoffs are opened-cell counts, so both denominators share 11/51/82/92.
+    [117, [[11,Infinity],[12,6],[51,6],[52,3],[82,3],[83,1.5],[92,1.5],[93,0],[117,0]]],
+    [120, [[11,Infinity],[12,6],[51,6],[52,3],[82,3],[83,1.5],[92,1.5],[93,0],[120,0]]],
   ]) {
     if (total===120) g.run('s.cells.filter(c=>c.trap).slice(0,3).forEach(c=>{c.trap=false;c.disarmed=true})');
     assert.equal(g.run('s.cells.filter(c=>!c.trap).length'), total);
@@ -79,7 +80,7 @@ console.log('PASS 174 6F threshold boundaries, all positions, map masking, notic
   g.run('fresh(6); s.cells.filter(c=>!c.trap&&c.type!=="wall").slice(0,40).forEach(c=>c.open=true); s.milwaSteps=5; save()');
   const resumed = game(g.run("localStorage.getItem('ash-v1')"), () => 0);
   resumed.run("$('#maptoggle').onclick()");
-  checkCircle(checkMap(resumed,false),3);
+  checkCircle(checkMap(resumed,false),6);
   resumed.run('reloadFloor(); render()');
   resumed.drain();
   assert.equal(resumed.run('s.cells.filter(c=>c.open).length'),1);

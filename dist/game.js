@@ -970,17 +970,12 @@ function scene(){
 }
 function mapZoneRadius(){
  if(s.floor!==6)return 3;
- let total=0,unexplored=0;
- for(const c of s.cells){
-  if(!explorable(c))continue;
-  total++;
-  if(!c.open)unexplored++;
- }
- const rate=unexplored/total;
- if(rate>.9)return Infinity;
- if(rate>.7)return 6;
- if(rate>.5)return 3;
- if(rate>.2)return 1.5;
+ let opened=0;
+ for(const c of s.cells)if(explorable(c)&&c.open)opened++;
+ if(opened<=11)return Infinity;
+ if(opened<=51)return 6;
+ if(opened<=82)return 3;
+ if(opened<=92)return 1.5;
  return 0;
 }
 function inMapBlindZone(x,y,n,radius=3){

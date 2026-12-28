@@ -215,7 +215,7 @@ console.log('PASS 175 headlight, thief, victory weapon, flee and floodfill block
 {
   const g=setup();
   assert.equal(g.run("var safeCells=s.cells.filter(c=>!c.trap&&c.type!=='wall');safeCells.length"),102);
-  for(const [opened,radius] of [[10,Infinity],[11,6],[30,6],[31,3],[50,3],[51,1.5],[81,1.5],[82,0],[101,0]]) {
+  for(const [opened,radius] of [[11,Infinity],[12,6],[51,6],[52,3],[82,3],[83,1.5],[92,1.5],[93,0],[101,0]]) {
     g.run(`safeCells.forEach((c,i)=>c.open=i<${opened});checkElevatorUnlock()`);
     assert.equal(g.run('mapZoneRadius()'),radius);
     assert(!g.run('s.elevatorFloors.includes(6)'));
