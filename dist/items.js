@@ -216,6 +216,26 @@ function removeCurse(i,slot){
  if(replacement>=0)s.equipped[i]=replacement;
  else{s.equipped[i]=ids.length;ids.push(jobOf(i)===7?'staff':starterWeapon(i))}
 }
+// 182: bishop identification is gated by loot rank, never by a success roll.
+// Items outside rank 1..5 cannot be identified for free (defensive only).
+function bishopMinLevel(token){
+ const rank=weapon(token)?.lootRank;
+ return Number.isInteger(rank)&&rank>=1&&rank<=5?1+4*(rank-1):Infinity;
+}
+function bishopContactChance(level){return Math.max(5,35-3*level)}
+const BISHOP_TOO_LOW='今のレベルでは鑑定できない。';
+// Shared by the single-item and bulk paths. The caller has already validated the slot.
+// Contact is drawn only on success, and only for cursed items that are not yet bound.
+function bishopIdentifySlot(i,slot){
+ const token=s.inventory[i][slot],lv=s.members[i].level;
+ if(!unidentified(token)||lv<bishopMinLevel(token))return {identified:false,contact:false,message:BISHOP_TOO_LOW};
+ const w=weapon(token),name=itemName(token);
+ const contact=cursedItem(token)&&!boundItem(token)&&Math.random()<bishopContactChance(lv)/100;
+ markIdentified(i,slot);
+ let message=name+'は'+w.name+'だった！';
+ if(contact){bindEquipment(i,slot);message+=NAMES[i]+'は呪いに拘束された！'}
+ return {identified:true,contact,message};
+}
 function serviceFee(token){return Math.max(1,weapon(token).sell)}
 function serviceAvailable(action,i,slot){
  const token=s.inventory[i]?.[slot];
@@ -230,12 +250,7 @@ function performItemService(action,target){
  const w=weapon(token),name=itemName(token);
  let message;
  if(action==='bishop'){
-  const lv=s.members[i].level;
-  const success=Math.random()<Math.max(0,Math.min(100,10+5*lv))/100;
-  const contact=cursedItem(token)&&!boundItem(token)&&Math.random()<Math.max(0,Math.min(100,35-3*lv))/100;
-  if(success)markIdentified(i,slot);
-  message=success?name+'は'+w.name+'だった！':'正体が分からなかった。';
-  if(contact){bindEquipment(i,slot);message+=NAMES[i]+'は呪いに拘束された！'}
+  message=bishopIdentifySlot(i,slot).message;
  }else{
   const fee=serviceFee(token);
   if(s.gold<fee)return false;
@@ -290,6 +305,7 @@ function confirmItemChoice(){
  const choice=pendingItemChoice;
  if(!choice)return;
  pendingItemChoice=null;$('#itemchoicedialog').close();
+ if(choice.action==='bishopBulk'){confirmBishopBulk(choice);return}
  const {action,target}=choice;
  if(action==='equip'){
   if(currentItemTarget(target))applyEquip(target.i,target.slot,true);

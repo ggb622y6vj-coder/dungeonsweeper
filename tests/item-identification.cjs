@@ -26,16 +26,29 @@ function bishop(g,slot=1){
  assert.equal(g.run("$('#inventorynotice').textContent"),g.run('s.logs[0]'));
  assert.equal(g.run('draws.length'),0);
 }
-for(const [level,p,q] of [[1,.15,.32],[11,.65,.02],[12,.7,0],[17,.95,0],[18,1,0],[30,1,0]]){
- for(const [a,b] of [[p-.00001,q],[p,q],[p-.00001,Math.max(0,q-.00001)],[p,Math.max(0,q-.00001)]]){
+// 182: "回収して鑑定" -> single confirmation -> double confirm runs once.
+function bulk(g){
+ g.run("if(!$('#inventorydialog').open)openInventory(0)");
+ g.run("$('#inventorycollect').onclick()");
+ assert.equal(g.run("$('#itemchoicedialog').open"),true);
+ assert.equal(g.run("$('#itemchoiceprompt').textContent"),'謎のアイテムを回収し鑑定します。呪いに触れる可能性があります。実行しますか？');
+ const logs=g.run('s.logs.length');
+ g.run("$('#itemchoiceconfirm').onclick();$('#itemchoiceconfirm').onclick()");
+ assert.equal(g.run("$('#inventorynotice').textContent"),g.run('s.logs[0]'));
+ assert.equal(g.run('s.logs.length'),Math.min(30,logs+1));
+ if(g.run("typeof draws!=='undefined'"))assert.equal(g.run('draws.length'),0);
+}
+// 182: R1 cursed staff is always identified from Lv1; the only draw is contact at max(5,35-3*Lv)%.
+for(const [level,q] of [[1,.32],[9,.08],[10,.05],[11,.05],[30,.05]]){
+ for(const b of [q-.00001,q]){
   const g=party();g.run(`s.inventory[0].push('unid:cursedStaff');s.members[0].level=${level}`);
-  rolls(g,[a,b]);bishop(g);
-  const success=a<p,contact=b<q;
-  const token=(success?(contact?'bound:':''):(contact?'unid-bound:':'unid:'))+'cursedStaff';
+  rolls(g,[b]);bishop(g);
+  const contact=b<q;
+  const token=(contact?'bound:':'')+'cursedStaff';
   assert.deepEqual(read(g,'s.inventory[0]'),['staff',token]);
   assert.equal(g.run('s.equipped[0]'),contact?1:0);
-  assert.equal(g.run('s.library.items.cursedStaff===true'),success);
-  assert.equal(g.run('s.logs[0].includes("呪われた杖")'),success);
+  assert.equal(g.run('s.library.items.cursedStaff'),true);
+  assert.equal(g.run('s.logs[0]'),'謎の武器は呪われた杖だった！'+(contact?'冒険者0は呪いに拘束された！':''));
   assert.doesNotMatch(g.run('s.logs[0]'),/%|1d2|cursedStaff/);
   assert.equal(g.run('s.gold'),500);assert.equal(g.run('s.mp[0]'),0);
   const reloaded=game(saved(g),()=>{throw Error('re-rolled on load')});
@@ -47,13 +60,14 @@ for(const [level,p,q] of [[1,.15,.32],[11,.65,.02],[12,.7,0],[17,.95,0],[18,1,0]
  const g=party();
  g.run("s.inventory[0].push('unid:cursedStaff','unid:cursedStaff','unid:cursedArmor','unid:oakstaff');s.area='dungeon';s.floor=4;s.pos=s.cells.findIndex((_,i)=>inMapBlindZone(i%size(),Math.floor(i/size()),size()))");
  assert.equal(g.run('isAntimagicZone()'),true);
- rolls(g,[.99,0]);bishop(g);
- rolls(g,[.99,0]);bishop(g,2);
- rolls(g,[.99,0]);bishop(g,3);
+ rolls(g,[0]);bishop(g);
+ rolls(g,[0]);bishop(g,2);
+ // R2 armor at Lv1: refused without a contact draw, however often it is retried.
+ for(let n=0;n<3;n++){rolls(g,[]);bishop(g,3);assert.equal(g.run('s.logs[0]'),'今のレベルでは鑑定できない。')}
  assert.equal(g.run('s.equipped[0]'),1);assert.deepEqual(read(g,'s.armor[0]'),{});
- assert.deepEqual(read(g,'s.inventory[0].slice(1,4)'),['unid-bound:cursedStaff','unid-bound:cursedStaff','unid-bound:cursedArmor']);
- rolls(g,[0]);bishop(g);assert.equal(g.run('s.inventory[0][1]'),'bound:cursedStaff');
- rolls(g,[0]);bishop(g,4);assert.equal(g.run('s.inventory[0][4]'),'oakstaff');
+ assert.deepEqual(read(g,'s.inventory[0].slice(1,4)'),['bound:cursedStaff','bound:cursedStaff','unid:cursedArmor']);
+ assert.equal(g.run('s.library.items.cursedArmor'),undefined);
+ rolls(g,[]);bishop(g,4);assert.equal(g.run('s.inventory[0][4]'),'oakstaff');
  rolls(g,[]);assert.equal(g.run("performItemService('bishop',itemTarget(0,1))"),false);
  assert.equal(g.run("canChangeClass(partyRecords()[0],1).reason"),g.run('CURSE_LOCK'));
 }
@@ -75,7 +89,7 @@ for(const [level,p,q] of [[1,.15,.32],[11,.65,.02],[12,.7,0],[17,.95,0],[18,1,0]
   assert.equal(g.run('JSON.stringify(s)'),before,mutation);
  }
 }
-console.log('PASS 121 bishop levels, exact boundaries/RNG order, all four outcomes, repeat contact, ownership, incapacity, silence/zero MP, stale scene and immediate save');
+console.log('PASS 121/182 bishop contact boundaries and 5% floor, rank refusal without draws, ownership, incapacity, silence/zero MP, stale scene and immediate save');
 
 {
  const g=party();
@@ -90,7 +104,8 @@ console.log('PASS 121 bishop levels, exact boundaries/RNG order, all four outcom
  g.run("$('#itemchoicecancel').onclick();$('#itemchoiceconfirm').onclick()");
  assert.equal(g.run('JSON.stringify(s)'),before);
  assert.equal(g.run("$('#inventorynotice').textContent"),'');
- rolls(g,[0]);bishop(g);
+ // 182: the item is already bound, so identification draws nothing.
+ rolls(g,[]);bishop(g);
  assert.doesNotMatch(g.run("$('#inventoryslots').innerHTML"),/data-inventory-identify="1"/);
  g.run("$('#inventoryclose').onclick();openInventory(0)");
  assert.equal(g.run("$('#inventorynotice').textContent"),'');
@@ -126,35 +141,146 @@ console.log('PASS 122 inventory notices, bishop-only row actions, cancellation, 
   assert.equal(g.run('JSON.stringify(s.inventory)'),before);
   g.run(unblock+';renderInventory()');
  }
+ // The harness DOM stub does not load index.html text, so check the shipped markup itself:
+ // exactly one #inventorycollect, inside the inventory dialog, labelled "回収して鑑定".
+ const html=require('node:fs').readFileSync(require('node:path').join(__dirname,'../dist/index.html'),'utf8');
+ const collectTags=html.match(/<button\b[^>]*\bid="inventorycollect"[^>]*>([^<]*)<\/button>/g)||[];
+ assert.equal(collectTags.length,1);
+ assert.equal(collectTags[0].replace(/^<button\b[^>]*>|<\/button>$/g,''),'回収して鑑定');
+ const dialog=html.match(/<dialog id="inventorydialog"[\s\S]*?<\/dialog>/);
+ assert.ok(dialog&&dialog[0].includes(collectTags[0])); // 182: cancelling the single confirmation changes nothing and draws nothing.
  rolls(g,[]);
+ const untouched=g.run('JSON.stringify(s)');
  g.run(button+'.onclick()');
+ assert.equal(g.run("$('#itemchoicedialog').open"),true);
+ assert.equal(g.run("$('#itemchoiceprompt').textContent"),'謎のアイテムを回収し鑑定します。呪いに触れる可能性があります。実行しますか？');
+ g.run("$('#itemchoicecancel').onclick();$('#itemchoiceconfirm').onclick()");
+ assert.equal(g.run('JSON.stringify(s)'),untouched);
+ assert.equal(g.run("$('#inventorynotice').textContent"),'');
+ // Bishop Lv1: robe/cap/oakstaff (R1) are identified, plate (R2) is refused; non-cursed items draw nothing.
+ bulk(g);
+ assert.equal(g.run("$('#inventorynotice').textContent"),'3個回収／鑑定完了3個／レベル不足1個／枠不足で1個残留');
  assert.equal(g.run('usedSlots(s.inventory[0])'),10);
  assert.equal(g.run("$('#inventorytitle').textContent"),'冒険者0のアイテム 10/10');
- assert.deepEqual(read(g,'s.inventory[0].slice(0,2)'),['staff','unid:robe']);
- assert.deepEqual(read(g,'s.inventory[0].slice(-3)'),['unid:cap','unid:plate','unid:oakstaff']);
+ assert.deepEqual(read(g,'s.inventory[0].slice(0,2)'),['staff','robe']);
+ assert.deepEqual(read(g,'s.inventory[0].slice(-3)'),['cap','unid:plate','oakstaff']);
  assert.deepEqual(read(g,'s.inventory[1]'),['unid:sword','unid-bound:cursedHelm','unid:boots','helm','chain']);
  assert.deepEqual(read(g,'s.inventory[2]'),['dagger','unid:dragonbow']);
  assert.deepEqual(read(g,'s.equipped'),[0,0,0]);
  assert.deepEqual(read(g,'s.armor[1]'),{feet:2,head:3,body:4});
  assert.deepEqual(read(g,'s.itemBox'),['unid:galeboots']);
- assert.deepEqual(read(g,'s.library.items'),{});
- assert.equal(g.run("$('#inventorynotice').textContent"),'謎のアイテムを3個集めた。枠が足りず1個は残った。');
+ assert.deepEqual(read(g,'s.library.items'),{robe:true,cap:true,oakstaff:true});
+ // Results and DOM never reveal the unidentified items' identity, rank, level or price.
+ const shown=g.run("$('#inventorynotice').textContent+s.logs[0]+$('#inventoryslots').innerHTML");
+ for(const secret of ['板金鎧','plate','竜骨の弓','dragonbow','150 G'])assert.ok(!shown.includes(secret),secret);
+ assert.doesNotMatch(g.run("$('#inventorynotice').textContent+s.logs[0]"),/ランク|Lv|\d+ G/);
+ // Full, but the bishop still holds an unidentified item: the button stays usable.
+ assert.equal(g.run(button+'.disabled'),false);
+ bulk(g);
+ assert.equal(g.run("$('#inventorynotice').textContent"),'レベル不足1個／枠不足で1個残留');
+ assert.equal(g.run('s.inventory[0].at(-2)'),'unid:plate');
+ g.run('s.members[0].level=5;renderInventory()');
+ bulk(g);
+ assert.equal(g.run("$('#inventorynotice').textContent"),'鑑定完了1個／枠不足で1個残留');
+ assert.equal(g.run('s.inventory[0].at(-2)'),'plate');
  assert.equal(g.run(button+'.disabled'),true);
- const full=g.run('JSON.stringify(s.inventory)');
+ const full=g.run('JSON.stringify(s)');
  g.run(button+'.onclick()');
- assert.equal(g.run('JSON.stringify(s.inventory)'),full);
+ assert.notEqual(g.run("$('#itemchoicedialog').open"),true);
+ assert.equal(g.run('JSON.stringify(s)'),full);
  const reloaded=game(saved(g),()=>.5);
- for(const expr of ['s.inventory','s.equipped','s.armor','s.itemBox'])assert.deepEqual(read(reloaded,expr),read(g,expr));
+ for(const expr of ['s.inventory','s.equipped','s.armor','s.itemBox','s.library.items','s.logs'])assert.deepEqual(read(reloaded,expr),read(g,expr));
  g.run('removeInventorySlot(0,2);renderInventory()');
  assert.equal(g.run(button+'.disabled'),false);
- g.run(button+'.onclick()');
- assert.equal(g.run("$('#inventorynotice').textContent"),'謎のアイテムを1個集めた。');
+ bulk(g);
+ assert.equal(g.run("$('#inventorynotice').textContent"),'1個回収／レベル不足1個');
  assert.equal(g.run('s.inventory[0].at(-1)'),'unid:dragonbow');
- g.run('removeInventorySlot(0,2);renderInventory()');
+ assert.deepEqual(read(g,'s.inventory[2]'),['dagger']);
+ g.run('s.members[0].level=13;renderInventory()');
+ bulk(g);
+ assert.equal(g.run("$('#inventorynotice').textContent"),'鑑定完了1個');
+ assert.equal(g.run('s.inventory[0].at(-1)'),'dragonbow');
  assert.equal(g.run(button+'.disabled'),true);
- assert.equal(g.run("$('#inventorynotice').textContent"),'');
 }
-console.log('PASS 122 collect unknown items in party and inventory order, skip equipped/bound/box, preserve indices, enforce ten slots with stacks and save');
+console.log('PASS 182 collect-and-identify: party/inventory order, skip equipped/bound/box, preserve indices, ten slots with stacks, full-bag own items, cancel, rank refusal, concealment and save');
+
+// 182: minimum level 1+4*(rank-1), identical for the single and bulk paths, with no success roll.
+for(const [rank,id] of [[1,'sword'],[2,'greatsword'],[3,'flamesword'],[4,'ogreslayer'],[5,'holysword']]){
+ const min=1+4*(rank-1),name=id;
+ for(const path of ['single','bulk']){
+  const g=party();
+  assert.equal(g.run(`weapon('${id}').lootRank`),rank);
+  assert.equal(g.run(`bishopMinLevel('unid:${id}')`),min);
+  g.run(`s.inventory[0].push('unid:${id}')`);
+  if(min>1){
+   g.run(`s.members[0].level=${min-1}`);
+   for(let n=0;n<5;n++){
+    rolls(g,[]);
+    if(path==='single'){bishop(g);assert.equal(g.run('s.logs[0]'),'今のレベルでは鑑定できない。')}
+    else{bulk(g);assert.equal(g.run('s.logs[0]'),'レベル不足1個')}
+    assert.equal(g.run('s.inventory[0][1]'),'unid:'+name);
+    assert.equal(g.run(`s.library.items['${id}']`),undefined);
+   }
+  }
+  g.run(`s.members[0].level=${min}`);rolls(g,[]);
+  if(path==='single'){bishop(g);assert.equal(g.run('s.logs[0]'),'謎の武器は'+g.run(`weapon('${id}').name`)+'だった！')}
+  else{bulk(g);assert.equal(g.run('s.logs[0]'),'鑑定完了1個')}
+  assert.equal(g.run('s.inventory[0][1]'),name);
+  assert.equal(g.run(`s.library.items['${id}']`),true);
+  assert.equal(g.run('s.gold'),500);assert.equal(g.run('s.mp[0]'),0);
+ }
+}
+{
+ const g=party();
+ // Defensive: no valid rank means no free identification.
+ assert.equal(g.run("bishopMinLevel('unid:missing')===Infinity"),true);
+ for(const [level,chance] of [[1,32],[9,8],[10,5],[11,5],[12,5],[50,5]])assert.equal(g.run(`bishopContactChance(${level})`),chance);
+}
+{
+ // Bulk at Lv10: contact floor 5%, drawn only for successful cursed unbound items, in slot order.
+ const g=party();
+ g.run("s.members[0].level=10;s.inventory[0].push('unid:cursedStaff','unid-bound:cursedHelm','unid:cursedArmor','unid:robe','unid:holysword');s.inventory[1].push('unid:cursedDagger')");
+ rolls(g,[.0499,.05,.04]);bulk(g);
+ assert.equal(g.run('s.logs[0]'),'1個回収／鑑定完了5個／レベル不足1個／呪い拘束2個');
+ assert.deepEqual(read(g,'s.inventory[0]'),['staff','bound:cursedStaff','bound:cursedHelm','cursedArmor','robe','unid:holysword','bound:cursedDagger']);
+ assert.equal(g.run('s.equipped[0]'),1);assert.deepEqual(read(g,'s.armor[0]'),{});
+ assert.deepEqual(read(g,'Object.keys(s.library.items).sort()'),['cursedArmor','cursedDagger','cursedHelm','cursedStaff','robe']);
+ assert.equal(g.run('s.inventory[1].some(unidentified)'),false);
+ // Identified items cannot be re-rolled for contact; only the R5 item remains and draws nothing.
+ rolls(g,[]);bulk(g);
+ assert.equal(g.run('s.logs[0]'),'レベル不足1個');
+ const reloaded=game(saved(g),()=>{throw Error('re-rolled on load')});
+ assert.deepEqual(read(reloaded,'s.inventory[0]'),read(g,'s.inventory[0]'));
+}
+{
+ // Stale or blocked confirmations do nothing.
+ for(const mutation of ["$('#inventorydialog').close()","s.ailments[0].sleep=1","s.hp[0]=0","s.members[0].job=1",
+  "reorderParty([1,0,2])","s.pendingStairs='up'","s.enemy={units:[]}","inventoryMember=1"]){
+  const g=party();g.run("s.inventory[0].push('unid:robe');s.inventory[1].push('unid:cap');openInventory(0);$('#inventorycollect').onclick()");
+  assert.equal(g.run("$('#itemchoicedialog').open"),true);
+  g.run(mutation);rolls(g,[]);const before=g.run('JSON.stringify(s)');g.run('confirmItemChoice()');
+  assert.equal(g.run('JSON.stringify(s)'),before,mutation);
+ }
+ // Non-bishops never get the button; a bishop with nothing to do has it disabled.
+ const g=party();g.run('openInventory(1)');
+ assert.equal(g.run("$('#inventorycollect').hidden"),true);
+ g.run("$('#inventoryclose').onclick();openInventory(0)");
+ assert.equal(g.run("$('#inventorycollect').disabled"),true);
+ g.run("$('#inventorycollect').onclick()");
+ assert.notEqual(g.run("$('#itemchoicedialog').open"),true);
+}
+{
+ // The smith is unchanged: fee=max(1,sell), certain, no level gate, no random draw.
+ const g=party();
+ g.run("s.inventory[1].push('unid:holysword','unid-bound:cursedHelm');s.gold=3120");
+ const sword=g.run("s.inventory[1].indexOf('unid:holysword')"),helm=g.run("s.inventory[1].indexOf('unid-bound:cursedHelm')");
+ rolls(g,[]);
+ assert.equal(g.run(`performItemService('identify',itemTarget(1,${sword}))`),'謎の武器は聖剣だった！');
+ assert.equal(g.run('s.gold'),120);assert.equal(g.run(`s.inventory[1][${sword}]`),'holysword');
+ assert.equal(g.run(`performItemService('uncurse',itemTarget(1,${helm}))`),'謎の防具の呪いを解除した。品は消滅した。');
+ assert.equal(g.run('s.gold'),0);assert.equal(g.run("s.inventory[1].includes('unid-bound:cursedHelm')"),false);
+}
+console.log('PASS 182 rank minimum levels R1-R5 for single and bulk, no success roll, contact floor 5% only on success, stale confirmations, smith unchanged');
 
 {
  const g=party();

@@ -777,9 +777,24 @@ function collectibleUnknownItems(recipient){
  }
  return items;
 }
-function collectUnknownItems(){
+// 182: "回収して鑑定" is usable when something can be collected, or the bishop holds
+// unidentified items of their own (even with all ten slots full).
+function bishopBulkAvailable(i){
+ if(!canBishopIdentify(i))return false;
+ const inventory=s.inventory[i];
+ return inventory.some(unidentified)||collectibleUnknownItems(i).some(({token})=>canAccept(inventory,token,10));
+}
+function openBishopBulk(){
  const i=inventoryMember;
- if(!$('#inventorydialog').open||!canBishopIdentify(i))return;
+ if(!$('#inventorydialog').open||!bishopBulkAvailable(i))return;
+ pendingItemChoice={action:'bishopBulk',i,id:s.members[i].id};
+ $('#itemchoiceprompt').textContent='謎のアイテムを回収し鑑定します。呪いに触れる可能性があります。実行しますか？';
+ $('#itemchoiceconfirm').disabled=false;
+ $('#itemchoicedialog').showModal();
+}
+// Collect in party/inventory order, then identify every unidentified bishop item in slot order once.
+function bishopCollectAndIdentify(i){
+ if(!bishopBulkAvailable(i))return false;
  const inventory=s.inventory[i],items=collectibleUnknownItems(i);
  const removedByMember=Array(s.members.length).fill(0);
  let collected=0;
@@ -790,22 +805,40 @@ function collectUnknownItems(){
   inventory.push(token);
   collected++;
  }
- if(!collected)return;
  const remaining=items.length-collected;
- render();
+ let identified=0,tooLow=0,bound=0;
+ // Identification and binding rewrite tokens in place, so slot indices stay stable.
+ for(let slot=0;slot<inventory.length;slot++){
+  if(!unidentified(inventory[slot]))continue;
+  const result=bishopIdentifySlot(i,slot);
+  if(result.identified)identified++;else tooLow++;
+  if(result.contact)bound++;
+ }
+ const parts=[];
+ if(collected)parts.push(`${collected}個回収`);
+ if(identified)parts.push(`鑑定完了${identified}個`);
+ if(tooLow)parts.push(`レベル不足${tooLow}個`);
+ if(bound)parts.push(`呪い拘束${bound}個`);
+ if(remaining)parts.push(`枠不足で${remaining}個残留`);
+ const message=parts.join('／');
+ s.logs.unshift(message);s.logs=s.logs.slice(0,30);render({logPrepended:true});
+ return message;
+}
+function confirmBishopBulk({i,id}){
+ // A stale prompt (another member, reordered party, closed inventory) does nothing.
+ if(!$('#inventorydialog').open||inventoryMember!==i||s.members[i]?.id!==id)return;
+ const message=bishopCollectAndIdentify(i)||'所持品・所持金・状態を確認してください。';
  renderInventory();
  if($('#shopdialog').open)renderShop();
- let message=`謎のアイテムを${collected}個集めた。`;
- if(remaining)message+=`枠が足りず${remaining}個は残った。`;
  $('#inventorynotice').textContent=message;
 }
-$('#inventorycollect').onclick=collectUnknownItems;
+$('#inventorycollect').onclick=openBishopBulk;
 function renderInventory(){
  const i=inventoryMember,inventory=s.inventory[i],rows=itemRows(inventory),canIdentify=canBishopIdentify(i);
  const slots=usedSlots(inventory),collect=$('#inventorycollect');
  $('#itemboxopen').hidden=s.area!=='town';$('#itemboxopen').disabled=s.area!=='town'||!idle();
  collect.hidden=jobOf(i)!==7;
- collect.disabled=!canIdentify||slots>=10||!collectibleUnknownItems(i).length;
+ collect.disabled=!bishopBulkAvailable(i);
  $('#inventorytitle').textContent=`${NAMES[i]}のアイテム ${slots}/10`;
  $('#inventorynotice').textContent='';
  renderEquipmentSummary(i);renderTransfer(i);

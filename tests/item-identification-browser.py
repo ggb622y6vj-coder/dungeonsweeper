@@ -49,7 +49,8 @@ def exercise(browser, width):
     assert page.locator('#statsdialog').get_by_role('button', name='鑑定', exact=True).count() == 0
     click('[data-stat-inventory="0"]')
     assert page.locator('#inventorynotice').text_content() == ''
-    assert page.locator('#inventorycollect').is_disabled()
+    # 182: the bishop's own unidentified items make "回収して鑑定" usable.
+    assert page.locator('#inventorycollect').is_enabled()
     concealed(page.locator('#inventorydialog'), hidden)
     # Even the incompatible helmet has an equip action. Cancellation keeps the token.
     click('[data-equip="2"]')
@@ -77,14 +78,18 @@ def exercise(browser, width):
         page.evaluate('Math.random=window.originalRandom')
 
     page.evaluate('window.originalRandom=Math.random')
-    identify(1, [.99, .99])  # failure, no contact
-    assert '正体が分からなかった' in page.locator('#inventorynotice').inner_text()
-    identify(1, [.99, 0])  # failure with forced equip
-    assert '拘束' in page.locator('#inventorynotice').inner_text()
+    # 182: R2 helmet at bishop Lv1 is refused without any draw (repeatable).
+    identify(2, [])
+    assert page.locator('#inventorynotice').inner_text() == '今のレベルでは鑑定できない。'
+    identify(2, [])
+    assert page.evaluate("s.inventory[0][2]") == 'unid:cursedHelm'
+    # Bishop contact now always identifies, so build the bound unknown states for the smith
+    # checks below: voluntary equip for the staff, a direct state edit for the incompatible helmet.
+    click('[data-equip="1"]')
+    click('#itemchoiceconfirm')
     assert page.evaluate("s.inventory[0][s.equipped[0]]") == 'unid-bound:cursedStaff'
-    identify(2, [.99, 0])  # incompatible helmet remains unequipped
-    assert page.evaluate("s.inventory[0][2]") == 'unid-bound:cursedHelm'
-    identify(3, [0])  # normal success
+    page.evaluate("s.inventory[0][2]='unid-bound:cursedHelm';save()")
+    identify(3, [])  # R1 success, no draw for a normal item
     assert '謎の武器はルーンの杖だった！' in page.locator('#inventorynotice').inner_text()
     assert page.evaluate("s.mp[0]===0 && s.gold===128 && Object.keys(s.library.items).join()==='runestaff'")
     click('#inventoryclose')
@@ -168,7 +173,7 @@ def exercise_collect(browser, width):
         render();
     }""")
     click = lambda selector: page.locator(selector).click()
-    collect = page.get_by_role('button', name='謎のアイテムを集める', exact=True)
+    collect = page.get_by_role('button', name='回収して鑑定', exact=True)
     click('#blacksmith')
     page.locator('#shopmember').select_option('1')
     click('#shopinventory')
@@ -183,15 +188,23 @@ def exercise_collect(browser, width):
     assert collect.is_enabled()
     assert page.locator('#inventorynotice').text_content() == ''
     collect.click()
+    assert page.locator('#itemchoiceprompt').inner_text() == '謎のアイテムを回収し鑑定します。呪いに触れる可能性があります。実行しますか？'
+    click('#itemchoicecancel')
+    assert page.evaluate("s.inventory[0].length") == 16
+    collect.click()
+    page.evaluate("""() => {window.originalRandom=Math.random;Math.random=()=>{throw Error('余分な乱数')}}""")
+    click('#itemchoiceconfirm')
+    page.evaluate('Math.random=window.originalRandom')
     assert page.locator('#inventorytitle').inner_text() == '司教役のアイテム 10/10'
-    assert page.locator('#inventorynotice').inner_text() == '謎のアイテムを3個集めた。枠が足りず1個は残った。'
-    assert collect.is_disabled()
+    assert page.locator('#inventorynotice').inner_text() == '3個回収／鑑定完了3個／レベル不足1個／枠不足で1個残留'
+    # The R2 plate stays unidentified in the full bag, so the button remains usable.
+    assert collect.is_enabled()
     assert page.locator('#inventorydialog').evaluate('e=>e.scrollWidth<=e.clientWidth')
     assert page.evaluate("""() => ({
         items:s.inventory[0].slice(-3), fighter:s.inventory[1], thief:s.inventory[2],
         weapon:s.inventory[1][s.equipped[1]], armor:s.armor[1], box:s.itemBox
     })""") == {
-        'items': ['unid:cap', 'unid:plate', 'unid:oakstaff'],
+        'items': ['cap', 'unid:plate', 'oakstaff'],
         'fighter': ['unid:sword', 'unid-bound:cursedHelm', 'unid:boots', 'helm'],
         'thief': ['dagger', 'unid:dragonbow'],
         'weapon': 'unid:sword', 'armor': {'feet': 2, 'head': 3}, 'box': ['unid:galeboots']
@@ -204,10 +217,10 @@ def exercise_collect(browser, width):
     click('#blacksmith')
     click('#shopinventory')
     assert page.locator('#inventorynotice').text_content() == ''
-    assert collect.is_disabled()
+    assert collect.is_enabled()
     assert not errors, errors
     context.close()
-    print(f'PASS 122 Chromium {width}px: collect, eligibility, exclusions, order, ten slots and reload')
+    print(f'PASS 122/182 Chromium {width}px: collect-and-identify, eligibility, exclusions, order, ten slots and reload')
 
 
 with sync_playwright() as p:
