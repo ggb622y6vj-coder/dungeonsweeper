@@ -24,7 +24,7 @@ with sync_playwright() as p:
   assert page.locator('#librarybody .library-entry').count()==114
   assert page.locator('#librarybody h4').all_text_contents()==['？？？']*114
   assert page.locator('#librarybody dl').count()==0 and page.locator('#librarybody img').count()==0
-  for tab,total in [('items',92),('spells',45),('monsters',114)]:
+  for tab,total in [('items',92),('spells',44),('monsters',114)]:
    show(page,tab)
    assert page.locator('#librarytab-'+tab).get_attribute('aria-selected')=='true'
    assert page.locator('#librarybody h4').all_text_contents()==['？？？']*total

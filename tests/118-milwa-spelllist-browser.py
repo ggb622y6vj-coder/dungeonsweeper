@@ -105,7 +105,7 @@ with sync_playwright() as p:
         page.evaluate('''() => {
             Object.assign(s.members[0], {level: 7, maxMP: 40, known: [
                 'halito', 'reload', 'flagdebuff', 'dumapic',
-                'lomilwa', 'calfo', 'milwa', 'dios', 'sweep', 'watchful', 'floodfill',
+                'lomilwa', 'calfo', 'milwa', 'dios', 'watchful', 'floodfill',
             ]});
             s.mp[0] = 40;
             s.cells[s.pos].chest = {opened: false, trap: 'poison'};
@@ -135,8 +135,8 @@ with sync_playwright() as p:
             assert page.locator('#magicdialog').is_visible()
             assert page.locator('#magictab-2').get_attribute('aria-selected') == 'true'
             assert_spell_order(
-                page, ['dios', 'watchful', 'milwa', 'calfo', 'sweep', 'floodfill', 'lomilwa'],
-                [1, 3, 3, 3, 4, 5, 7],
+                page, ['dios', 'watchful', 'milwa', 'calfo', 'floodfill', 'lomilwa'],
+                [1, 3, 3, 3, 5, 7],
             )
             page.locator('#magictab-1').click()
             assert page.locator('#magictab-1').get_attribute('aria-selected') == 'true'

@@ -1,7 +1,6 @@
 // 呪文の正本。職業: 1=魔法使い、2=僧侶。MP・効果は本作用の調整。
 const MAGIC = [
  ["reload","再抽選",1,4,2,false,"field","party","restore",null,"現在地のマス以外をすべて未探索状態にし、罠・階段・昇降機などのイベントマスの位置も全てランダマイズされる"],
- ["sweep","一掃",2,4,5,false,"field","party","restore",null,"罠に立ててある旗とその下にある罠がすべて解除され、探索済みになる。"],
  ["flagkill","生贄の旗",1,4,2,true,"battle","enemy","damage",[2,5,2],"周囲8マスに旗が立ててある罠がある場合、そのうち1つの旗とその下にある罠を解除し、探索済みにする。選択した敵1体に魔属性2d5+2。"],
  ["flagkill2","壊滅の旗",1,8,3,false,"battle","group","damage",[5,8],"周囲8マスに旗が立ててある罠がある場合、全ての旗とその下にある罠を解除し、探索済みにする。選択した列の敵に魔属性5d8。"],
  ["flagdebuff","減退の旗",1,2,1,true,"battle","group","debuff",1,"周囲8マスに旗が立ててある罠がある場合、そのうち1つの旗とその下にある罠を解除し、探索済みにする。選択した敵の列のAC+1。"],
@@ -56,8 +55,15 @@ function spellHalvedBy(x,e){const r=spellResistance(x);return !!r&&enemyDefiniti
 // Each entry describes a spell school and its effective learning level.
 function magicLearning(job,level){const delayed=Math.max(0,Math.floor((level-2)/2)),dual=Math.floor((level+1)/2);return ({1:[{job:1,level}],2:[{job:2,level}],4:[{job:1,level:delayed}],5:[{job:2,level:delayed}],7:[{job:1,level:dual},{job:2,level:dual}]})[job]||[]}
 function learnMagic(i,level){let m=s.members[i],learned=[],schools=magicLearning(jobOf(i),level);for(let x of MAGIC.filter(x=>schools.some(school=>x.job===school.job&&x.level<=school.level)&&!m.known.includes(x.id))){if(x.guaranteed||Math.random()<(x.job===1?m.intelligence:m.piety)/30){m.known.push(x.id);learned.push(x.name)}}if(typeof recordLibrarySpells==='function')recordLibrarySpells(m.known);return learned}
-function ensureMakanito(m,job){if(m.classChanged!==true&&!m.careerHistory?.length&&job===1&&m.level>=magic('makanito').level&&m.known&&!m.known.includes('makanito'))m.known.push('makanito')}
-function ensureMagic(){s.magicPlans??=[];while(s.magicPlans.length<s.members.length)s.magicPlans.push(null);s.members.forEach((m,i)=>{m.intelligence??=jobOf(i)===1?15:10;m.piety??=jobOf(i)===2?15:10;if(m.classChanged===true||m.careerHistory?.length||(jobOf(i)>=4&&jobOf(i)<=7)){m.known??=[];return}if(!m.known){m.known=MAGIC.filter(x=>x.job===jobOf(i)&&x.level===1&&x.guaranteed).map(x=>x.id);for(let lv=2;lv<=m.level;lv++)learnMagic(i,lv)}if(jobOf(i)===2&&m.level>=3&&!m.known.includes('watchful'))m.known.push('watchful');if(jobOf(i)===2&&m.level>=5&&!m.known.includes('floodfill'))m.known.push('floodfill');if(jobOf(i)===1&&!m.known.includes('identifyfoe'))m.known.push('identifyfoe');if(jobOf(i)===1&&!m.known.includes('dumapic'))m.known.push('dumapic');ensureMakanito(m,jobOf(i))});for(const r of s.reserve||[])ensureMakanito(r.members,r.members.job);if(typeof recordLibrarySpells==='function')recordLibrarySpells();}
+function ensureMakanito(m,job){if(m.classChanged!==true&&!m.careerHistory?.length&&job===1&&m.level>=magic('makanito').level&&Array.isArray(m.known)&&!m.known.includes('makanito'))m.known.push('makanito')}
+// Spells deleted from MAGIC can remain in old saves (party, reserve, corpses awaiting rescue, library record).
+const REMOVED_SPELLS=['sweep'];
+function forgetRemovedSpells(){
+ const records=[...(s.reserve||[]),...(s.corpses||[]).flatMap(c=>c.records||[])];
+ for(const m of [...s.members,...records.map(r=>r.members)])if(Array.isArray(m?.known)&&m.known.some(id=>REMOVED_SPELLS.includes(id)))m.known=m.known.filter(id=>!REMOVED_SPELLS.includes(id));
+ for(const id of REMOVED_SPELLS)delete s.library?.spells?.[id];
+}
+function ensureMagic(){forgetRemovedSpells();s.magicPlans??=[];while(s.magicPlans.length<s.members.length)s.magicPlans.push(null);s.members.forEach((m,i)=>{m.intelligence??=jobOf(i)===1?15:10;m.piety??=jobOf(i)===2?15:10;if(m.classChanged===true||m.careerHistory?.length||(jobOf(i)>=4&&jobOf(i)<=7)){m.known??=[];return}if(!m.known){m.known=MAGIC.filter(x=>x.job===jobOf(i)&&x.level===1&&x.guaranteed).map(x=>x.id);for(let lv=2;lv<=m.level;lv++)learnMagic(i,lv)}if(jobOf(i)===2&&m.level>=3&&!m.known.includes('watchful'))m.known.push('watchful');if(jobOf(i)===2&&m.level>=5&&!m.known.includes('floodfill'))m.known.push('floodfill');if(jobOf(i)===1&&!m.known.includes('identifyfoe'))m.known.push('identifyfoe');if(jobOf(i)===1&&!m.known.includes('dumapic'))m.known.push('dumapic');ensureMakanito(m,jobOf(i))});for(const r of s.reserve||[])ensureMakanito(r.members,r.members.job);if(typeof recordLibrarySpells==='function')recordLibrarySpells();}
 function magicContext(){return s.enemy?'battle':currentChest()?'chest':'field'}
 function activeSpellEffects(){
  const effects=[];
@@ -95,7 +101,6 @@ function castMagic(i,id,t){
  if(x.id!=='flagkill2'&&x.id!=='flagdebuff2')flags.splice(1);
  let flagsResolved=false;
  if(x.id==='reload'){reloadFloor()}
- else if(x.id==='sweep'){const flags=s.cells.flatMap((c,j)=>c.flag&&c.trap?[j]:[]);disarmSpellFlags(flags);log(`${flags.length}個の罠を解除し、探索済みにした。`)}
  else if(x.id==='tempt'){encounter(s.pos,false)}
  else if(x.id==='jigen'){
   if(s.floor>=MAX_FLOOR)log('この階に下り階段はない。');

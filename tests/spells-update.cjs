@@ -23,7 +23,7 @@ function setup(floor = 1) {
 {
   const g = setup();
   const costs = {
-    sweep: 5, calfo: 2, dalto: 6, flagkill2: 3, madalto: 7, dial: 3, mamorlis: 4,
+    calfo: 2, dalto: 6, flagkill2: 3, madalto: 7, dial: 3, mamorlis: 4,
     mahalito: 3, lomilwa: 4, matu: 3, dialko: 3, dialma: 5, morlis: 3, mamahalito: 5
   };
   for (const [id, cost] of Object.entries(costs)) {

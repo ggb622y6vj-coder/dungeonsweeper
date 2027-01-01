@@ -41,8 +41,46 @@ for(const id of ['flagkill','flagkill2','flagdebuff','flagdebuff2']){
  assert.deepEqual(read(h,'s.enemy.units.map(e=>e.acPenalty||0)'),[3,3,2]);
 }
 {
- const g=setup();g.run("s.enemy=null;for(const j of [0,6,24])Object.assign(s.cells[j],{trap:true,flag:true});s.cells[1].flag=true;s.cells[2].trap=true;castMagic(1,'sweep',null)");
- assert.equal(g.run('s.cells.filter(c=>c.disarmed).length'),3);assert.equal(g.run('s.cells[1].flag'),true);assert.equal(g.run('s.cells[2].trap'),true);assert.equal(g.run('s.mp[1]'),95);assert.equal(g.run('s.unlockChecks'),1);assert(g.run('logQueue.some(e=>e.text.includes("3個の罠"))'));
+ // 183: 一掃は呪文一覧になく、習得済みとして残っていても唱えられない
+ const g=setup();assert.equal(g.run("MAGIC.some(x=>x.id==='sweep'||x.name==='一掃')"),false);
+ g.run("s.enemy=null;for(const j of [0,6,24])Object.assign(s.cells[j],{trap:true,flag:true});s.members[1].known.push('sweep')");
+ const cells=read(g,'s.cells');
+ assert.equal(g.run("castMagic(1,'sweep',null)"),false);assert.deepEqual(read(g,'s.cells'),cells);assert.equal(g.run('s.mp[1]'),100);
+}
+{
+ // 183: 既存セーブの読み込みで、パーティー・控え・遺体・図書館の記録から一掃だけを取り除く
+ const g=game(null,seededRandom(183));createParty(g,[1,2]);g.drain();
+ g.run(`for(const name of ['控え','遺体'])registerRecruit(generateRecruit(name,2));
+ s.corpses=[{id:'corpse',floor:1,cell:2,gold:0,records:[s.reserve.pop()]}];
+ Object.assign(s.members[0],{classChanged:true,careerHistory:[{from:2,to:1,fromLevel:10}],known:['sweep','halito']});
+ for(const m of [s.members[1],s.reserve[0].members,s.corpses[0].records[0].members])m.known=['dios','sweep','kalki'];
+ recordLibrarySpells();s.library.spells.sweep=true`);
+ const known='[...s.members,...s.reserve.map(r=>r.members),...s.corpses[0].records.map(r=>r.members)].map(m=>m.known)';
+ const expected=[['halito'],['dios','kalki'],['dios','kalki'],['dios','kalki']];
+ const records=read(g,'Object.keys(s.library.spells).filter(id=>id!=="sweep").sort()');
+ let saved=g.run('JSON.stringify(rosterSaveState())');assert(saved.includes('"sweep"'));
+ for(let n=0;n<2;n++){
+  const h=game(saved,seededRandom(184));h.drain();
+  assert.deepEqual(read(h,known),expected);assert.deepEqual(read(h,'Object.keys(s.library.spells).sort()'),records);
+  h.run('var spells=libraryCatalog().spells');assert.equal(h.run('spells.length'),44);
+  assert.equal(h.run("spells.some(e=>e.key==='spell-sweep'||e.name==='一掃')"),false);
+  assert.equal(h.run("spells.filter(e=>e.status==='known').length"),records.length);
+  h.run('save()');saved=h.run("localStorage.getItem('ash-v1')");
+  assert(!saved.includes('"sweep"'));assert.equal(JSON.parse(saved).rosterVersion,1);
+ }
+}
+// 183 Amendment 1: 控え・遺体の known が文字列の破損セーブでも起動でき、正常な冒険者からは一掃を取り除く
+for(const broken of ['reserve','corpse'])for(const level of [1,9]){
+ const g=game(null,seededRandom(185));createParty(g,[1,2]);g.drain();
+ g.run(`for(const name of ['控え','遺体'])registerRecruit(generateRecruit(name,1));
+ s.corpses=[{id:'corpse',floor:1,cell:2,gold:0,records:[s.reserve.pop()]}];
+ var reserveMember=s.reserve[0].members,corpseMember=s.corpses[0].records[0].members;
+ s.members[1].known=['dios','sweep','kalki'];reserveMember.known=['halito','sweep'];corpseMember.known=['halito','sweep'];
+ Object.assign(${broken}Member,{level:${level},known:'sweep'})`);
+ const h=game(g.run('JSON.stringify(rosterSaveState())'),seededRandom(186));h.drain();
+ const label=`${broken} Lv${level}`,known={reserve:read(h,'s.reserve[0].members.known'),corpse:read(h,'s.corpses[0].records[0].members.known')};
+ assert.equal(h.run('s.members.length'),2,label);assert.deepEqual(read(h,'s.members[1].known'),['dios','kalki'],label);
+ assert.equal(known[broken],'sweep',label);assert.deepEqual(known[broken==='reserve'?'corpse':'reserve'],['halito'],label);
 }
 {
  const g=setup();g.run("openMagic(0)");assert(!g.run("$('#magiclist').innerHTML.includes('data-spell=\"tempt\"')"));
@@ -50,7 +88,7 @@ for(const id of ['flagkill','flagkill2','flagdebuff','flagdebuff2']){
  g.run("s.enemy=null;encounterRate=()=>{throw Error('rate must not be used')};commitMagicChoice(0,magic('tempt'),null)");
  assert(g.run('!!s.enemy.units.length'));assert.equal(g.run('s.enemy.chestBattle'),false);assert.equal(g.run('s.mp[0]'),99);assert.equal(g.run('s.dumapicUses||0'),0);
 }
-console.log('PASS spells flags, sweep and tempt');
+console.log('PASS spells flags, sweep removal (list, cast, old saves, library) and tempt');
 
 {
  // 重ねがけ: AC補正は既存の減退系呪文と同じ最大値方式で、合算しない
