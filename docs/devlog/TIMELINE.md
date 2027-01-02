@@ -219,3 +219,4 @@
 | 181 | 2026-12-28 | 6Fの「地図が反応しないゾーン」の段階を開けたマス数（11／51／82／92）で決め、縮小を緩める | 9019bc1 | [spec](specs/181-floor6-blind-zone-slower.md) | [実施](reports/181.md) |
 | 182 | 2026-12-28 | 司教の鑑定をランク別最低Lv方式にし、「回収して鑑定」で一括回収・自動鑑定 | f5382b4 | [spec](specs/182-bishop-bulk-identify.md) | [実施](reports/182.md) |
 | 183 | 2027-01-01 | 呪文「一掃」を削除し、既存セーブの習得一覧と図書館の記録からも取り除く | 074f870 | [spec](specs/183-remove-sweep-spell.md) | [実施](reports/183.md) |
+| 184 | 2027-01-02 | 旗呪文6種は、周囲8マスに誤った旗があると成立せず、MPだけを消費する | 未コミット | [spec](specs/184-flag-spell-wrong-flag.md) | [実施](reports/184.md) |

@@ -1,10 +1,10 @@
 // 呪文の正本。職業: 1=魔法使い、2=僧侶。MP・効果は本作用の調整。
 const MAGIC = [
  ["reload","再抽選",1,4,2,false,"field","party","restore",null,"現在地のマス以外をすべて未探索状態にし、罠・階段・昇降機などのイベントマスの位置も全てランダマイズされる"],
- ["flagkill","生贄の旗",1,4,2,true,"battle","enemy","damage",[2,5,2],"周囲8マスに旗が立ててある罠がある場合、そのうち1つの旗とその下にある罠を解除し、探索済みにする。選択した敵1体に魔属性2d5+2。"],
- ["flagkill2","壊滅の旗",1,8,3,false,"battle","group","damage",[5,8],"周囲8マスに旗が立ててある罠がある場合、全ての旗とその下にある罠を解除し、探索済みにする。選択した列の敵に魔属性5d8。"],
- ["flagdebuff","減退の旗",1,2,1,true,"battle","group","debuff",1,"周囲8マスに旗が立ててある罠がある場合、そのうち1つの旗とその下にある罠を解除し、探索済みにする。選択した敵の列のAC+1。"],
- ["flagdebuff2","大減退の旗",1,7,2,false,"battle","group","debuff",null,"周囲8マスに旗が立ててある罠がある場合、全ての旗とその下にある罠を解除し、探索済みにする。選択した敵の列のACを解除した旗の数だけ上げる。"],
+ ["flagkill","生贄の旗",1,4,2,true,"battle","enemy","damage",[2,5,2],"周囲8マスに旗が立ててある罠がある場合、そのうち1つの旗とその下にある罠を解除し、探索済みにする。選択した敵1体に魔属性2d5+2。周囲8マスに誤った旗があると成立せず、MPだけを消費する。"],
+ ["flagkill2","壊滅の旗",1,8,3,false,"battle","group","damage",[5,8],"周囲8マスに旗が立ててある罠がある場合、全ての旗とその下にある罠を解除し、探索済みにする。選択した列の敵に魔属性5d8。周囲8マスに誤った旗があると成立せず、MPだけを消費する。"],
+ ["flagdebuff","減退の旗",1,2,1,true,"battle","group","debuff",1,"周囲8マスに旗が立ててある罠がある場合、そのうち1つの旗とその下にある罠を解除し、探索済みにする。選択した敵の列のAC+1。周囲8マスに誤った旗があると成立せず、MPだけを消費する。"],
+ ["flagdebuff2","大減退の旗",1,7,2,false,"battle","group","debuff",null,"周囲8マスに旗が立ててある罠がある場合、全ての旗とその下にある罠を解除し、探索済みにする。選択した敵の列のACを解除した旗の数だけ上げる。周囲8マスに誤った旗があると成立せず、MPだけを消費する。"],
  ["tempt","誘惑",1,5,1,false,"both","party","survey",null,"そのマスで敵とエンカウントする。"],
  ["dumapic","判別",1,1,2,true,"field","front","survey",null,"前方の未探索マスを85%の精度で調査。解除・探索はしない。使用ごとにMP倍増、帰還でリセット"],
  ["floodfill","開放",2,5,4,true,"field","party","floodfill",null,"現在地から周囲に罠のないマスを連鎖的に探索済みにする。使用ごとにMP倍増、帰還でリセット"],
@@ -27,7 +27,7 @@ const MAGIC = [
  ["tiltowait","魔弾",1,13,12,false,"battle","all","damage",[10,15],"敵全体に10d15"],
  ["dios","回復",2,1,2,true,"both","ally","heal",[1,8],"生存する味方1人のHPを1d8回復"],
  ["kalki","防御",2,1,1,true,"battle","party","buff",1,"味方全員のAC−1。戦闘終了まで"],
- ["flaghp","治癒の旗",2,2,1,false,"both","ally","heal",[2,8],"周囲8マスに旗が立ててある罠がある場合、そのうち1つの旗とその下にある罠を解除し、探索済みにする。生存する味方1人のHPを2d8回復。"],
+ ["flaghp","治癒の旗",2,2,1,false,"both","ally","heal",[2,8],"周囲8マスに旗が立ててある罠がある場合、そのうち1つの旗とその下にある罠を解除し、探索済みにする。生存する味方1人のHPを2d8回復。周囲8マスに誤った旗があると成立せず、MPだけを消費する。"],
  ["montino","沈黙",2,3,4,true,"battle","group","silence",null,"選択した列の敵に沈黙判定。戦闘終了まで呪文を封じる。守護者には無効"],
  ["matu","大防御",2,3,3,false,"battle","party","buff",2,"味方全員のAC−2。戦闘終了まで"],
  ["watchful","警戒結界",2,3,3,true,"field","party","watchful",null,"町へ戻るまで敵の奇襲を防ぐ。味方の先制率は変わらない"],
@@ -39,7 +39,7 @@ const MAGIC = [
  ["dial","大回復",2,7,3,true,"both","ally","heal",[4,4],"生存する味方1人のHPを4d4回復"],
  ["latumofis","解毒",2,7,6,false,"both","ally","antidote",null,"生存する味方1人の毒を治す"],
  ["dialma","超回復",2,9,5,false,"both","ally","heal",[8,3],"生存する味方1人のHPを8d3回復"],
- ["flaghp2","大治癒の旗",2,10,4,false,"both","ally","heal",[8,3],"周囲8マスに旗が立ててある罠がある場合、そのうち1つの旗とその下にある罠を解除し、探索済みにする。生存する味方1人のHPを8d3回復。"],
+ ["flaghp2","大治癒の旗",2,10,4,false,"both","ally","heal",[8,3],"周囲8マスに旗が立ててある罠がある場合、そのうち1つの旗とその下にある罠を解除し、探索済みにする。生存する味方1人のHPを8d3回復。周囲8マスに誤った旗があると成立せず、MPだけを消費する。"],
  ["lorto","聖化",2,11,6,true,"battle","group","damage",[6,6],"選択した列の敵に6d6"],
  ["madi","真回復",2,11,10,false,"both","ally","restore",null,"生存する味方1人のHP・状態異常を全回復。蘇生不可"],
  ["jigen","示現",2,13,10,false,"field","party","survey",null,"次の階層へ進む階段の位置を象限で示す。"],
@@ -100,7 +100,9 @@ function castMagic(i,id,t){
  const flags=flagSpell?around(s.pos).filter(j=>s.cells[j].flag&&s.cells[j].trap).sort((a,b)=>a-b):[];
  if(x.id!=='flagkill2'&&x.id!=='flagdebuff2')flags.splice(1);
  let flagsResolved=false;
- if(x.id==='reload'){reloadFloor()}
+ // A flag on a trap-free neighbor voids the whole spell after its cost is paid.
+ if(flagSpell&&around(s.pos).some(j=>s.cells[j].flag&&!s.cells[j].trap))log('誤った旗があるため、呪文は成立しなかった。');
+ else if(x.id==='reload'){reloadFloor()}
  else if(x.id==='tempt'){encounter(s.pos,false)}
  else if(x.id==='jigen'){
   if(s.floor>=MAX_FLOOR)log('この階に下り階段はない。');

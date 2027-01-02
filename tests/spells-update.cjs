@@ -41,7 +41,8 @@ for (const [id, maxHeal, cost] of [['flaghp', 16, 1], ['flaghp2', 24, 4]]) {
       if (context === 'battle') {
         g.run("s.enemy = {units: [makeEnemy('goblin', 137)], initiative: 'party', flagEffect: flagEffect()}");
       }
-      g.run("s.cells[19].flag = 'guard'; s.cells[20].trap = true");
+      // 184: a wrong flag only voids the spell when adjacent, so keep this one out of reach.
+      g.run("s.cells[17].flag = 'guard'; s.cells[20].trap = true");
       if (hasTraps) {
         // 18 and 36 are diagonally adjacent to cell 27. Cell 0 is out of reach.
         g.run("for (const j of [0, 18, 36]) Object.assign(s.cells[j], {flag: 'power', trap: true})");
